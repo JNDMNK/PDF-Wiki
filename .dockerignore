@@ -1,0 +1,12 @@
+**
+!VERSION
+!app.json
+!CHANGELOG.md
+!backend/requirements.txt
+!backend/app
+!frontend
+!docker
+**/node_modules
+**/dist
+**/__pycache__
+**/*.pdf

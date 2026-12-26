@@ -1,0 +1,49 @@
+# pdf-wiki
+
+Selbst gehostetes Wiki aus PDFs und eigenen Seiten. Auftraggeber: Jan (Techniker, kein
+Softwareentwickler). Mit Jan Deutsch sprechen und verständlich erklären.
+
+## Regeln
+
+- Oberfläche, Fehlermeldungen, Doku und Changelog auf Deutsch.
+- Jede Phase endet mit laufenden Tests, Commit und kurzer Anleitung zum Ausprobieren. Dann Jans OK abwarten.
+- Änderungen an `main` nur über Pull Requests. Bei grünen Tests selbst mergen.
+- Releases erst, nachdem Jan die vorgeschlagene Versionsnummer bestätigt hat.
+- Keine Zugangsdaten, echten PDFs oder Normtexte im Repository, Image oder in Tests.
+- Keine externen Dienste, Schriften oder Skripte.
+- Rechte immer im Backend prüfen. Ab 0.2.0 ist ohne Anmeldung nur die Login-Seite erreichbar.
+- Entscheidungen in `docs/ENTSCHEIDUNGEN.md`, neue Ideen in `docs/IDEEN.md` (nicht ungefragt einbauen).
+
+## Befehle
+
+```sh
+# Backend
+cd backend && uv venv .venv && uv pip install -p .venv -r requirements-dev.txt
+.venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/pytest
+APP_URL=http://localhost:8000 DATA_DIR=../data .venv/bin/python -m app
+
+# Frontend (leitet /api an den Server auf Port 8000 weiter)
+cd frontend && npm ci && npm run dev
+npm run build && npm test
+
+# Container
+docker build -f docker/Dockerfile -t pdf-wiki:test . && docker/smoke-test.sh pdf-wiki:test
+```
+
+## Versionen
+
+Format `HAUPT.NEBEN.KORREKTUR`. Haupt: großes Update, bei dem Jan etwas umstellen muss.
+Neben: neue Funktion ohne Beeinträchtigung. Korrektur: Fehlerbehebung.
+
+- Die Version steht nur in `VERSION`, der App-Name nur in `app.json`
+  (Image-Name, Compose-Datei und Unraid-Vorlage heißen ebenfalls `pdf-wiki`).
+- Unter `0.x.y` bis Phase 6; `1.0.0` ist die erste vollständige Fassung.
+- `CHANGELOG.md` je Version mit „Neu“, „Geändert“, „Behoben“, bei großen Updates „Das musst du beachten“.
+- Ein Git-Tag wie `1.2.3` löst Tests, Image-Build und GitHub-Release aus. Er muss zu `VERSION` passen.
+- `main` wird zusätzlich als Image-Tag `edge` veröffentlicht (nur zum Testen, kein Release).
+
+## Datenbank
+
+Jede Änderung ist eine neue Datei `backend/app/migrations/NNNN_name.sql` (lückenlos nummeriert,
+ohne eigenes `BEGIN`/`COMMIT`). Bestehende Dateien nie ändern. Vor dem Anwenden sichert die App
+automatisch; schlägt etwas fehl, startet sie nicht.

@@ -1,0 +1,56 @@
+import { useEffect, useState } from "react";
+import { NavLink, Route, Routes, useLocation } from "react-router";
+import app from "../../app.json";
+import { Icon, type IconName } from "./components/Icon";
+import { Placeholder } from "./pages/Placeholder";
+import { Settings } from "./pages/Settings";
+import { Start } from "./pages/Start";
+
+const pages: { path: string; label: string; icon: IconName }[] = [
+  { path: "/", label: "Start", icon: "start" },
+  { path: "/bibliothek", label: "Bibliothek", icon: "library" },
+  { path: "/beitraege", label: "Beiträge", icon: "articles" },
+  { path: "/einstellungen", label: "Einstellungen", icon: "settings" },
+];
+
+export function App() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
+
+  useEffect(() => setMenuOpen(false), [pathname]);
+
+  return (
+    <div className={menuOpen ? "shell menu-open" : "shell"}>
+      <header className="topbar">
+        <button type="button" className="menu-button" aria-label="Seitenleiste ein- oder ausblenden"
+          aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
+          <Icon name="menu" />
+        </button>
+        <span className="brand">{app.title}</span>
+        <input type="search" className="search" disabled aria-label="Suche"
+          placeholder="Suche ab 0.4.0" />
+      </header>
+
+      <nav className="nav" aria-label="Hauptmenü">
+        {pages.map((page) => (
+          <NavLink key={page.path} to={page.path} end={page.path === "/"}>
+            <Icon name={page.icon} />
+            <span>{page.label}</span>
+          </NavLink>
+        ))}
+      </nav>
+
+      <main className="content">
+        <Routes>
+          <Route path="/" element={<Start />} />
+          <Route path="/bibliothek" element={<Placeholder title="Bibliothek" version="0.3.0"
+            text="Hier lädst du PDFs hoch und liest sie." />} />
+          <Route path="/beitraege" element={<Placeholder title="Beiträge" version="0.5.0"
+            text="Hier schreibst du eigene Seiten." />} />
+          <Route path="/einstellungen" element={<Settings />} />
+          <Route path="*" element={<p>Diese Seite gibt es nicht.</p>} />
+        </Routes>
+      </main>
+    </div>
+  );
+}

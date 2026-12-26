@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>pdf-wiki</Name>
+  <Repository>ghcr.io/jndmnk/pdf-wiki:edge</Repository>
+  <Registry>https://ghcr.io/jndmnk/pdf-wiki</Registry>
+  <Network>bridge</Network>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/JNDMNK/PDF-Wiki/issues</Support>
+  <Project>https://github.com/JNDMNK/PDF-Wiki</Project>
+  <Overview>Selbst gehostetes Wiki aus PDFs und eigenen Seiten.</Overview>
+  <Category>Productivity: Tools:</Category>
+  <WebUI>http://[IP]:[PORT:8000]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/JNDMNK/PDF-Wiki/main/unraid/pdf-wiki.xml</TemplateURL>
+  <ExtraParams>--stop-timeout=30</ExtraParams>
+  <Config Name="Web-Port" Target="8000" Default="8000" Mode="tcp" Type="Port" Display="always" Required="true" Description="Port, unter dem die App im Heimnetz erreichbar ist.">8000</Config>
+  <Config Name="Daten" Target="/data" Default="/mnt/user/appdata/pdf-wiki" Mode="rw" Type="Path" Display="always" Required="true" Description="Datenbank, PDFs und Sicherungen.">/mnt/user/appdata/pdf-wiki</Config>
+  <Config Name="APP_URL" Target="APP_URL" Default="" Type="Variable" Display="always" Required="true" Description="Öffentliche Adresse, z. B. https://wiki.example.de">http://localhost:8000</Config>
+  <Config Name="Vertrauenswürdige Proxys" Target="TRUSTED_PROXIES" Default="" Type="Variable" Display="always" Required="false" Description="IP-Adresse des Nginx Proxy Managers."/>
+  <Config Name="Maximale Uploadgröße (MB)" Target="MAX_UPLOAD_MB" Default="200" Type="Variable" Display="always" Required="false" Description="Gilt ab Version 0.3.0.">200</Config>
+  <Config Name="Zeitzone" Target="TZ" Default="Europe/Berlin" Type="Variable" Display="advanced" Required="false">Europe/Berlin</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Type="Variable" Display="advanced" Required="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Type="Variable" Display="advanced" Required="false">100</Config>
+</Container>
