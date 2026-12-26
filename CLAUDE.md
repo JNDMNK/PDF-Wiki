@@ -41,6 +41,8 @@ Neben: neue Funktion ohne Beeinträchtigung. Korrektur: Fehlerbehebung.
 - Unter `0.x.y` bis Phase 6; `1.0.0` ist die erste vollständige Fassung.
 - `CHANGELOG.md` je Version mit „Neu“, „Geändert“, „Behoben“, bei großen Updates „Das musst du beachten“.
 - Ein Git-Tag wie `1.2.3` löst Tests, Image-Build und GitHub-Release aus. Er muss zu `VERSION` passen.
+  Aus der Cloud-Sitzung lassen sich keine Tags pushen (403): Jan startet das Release auf GitHub
+  unter Actions → Release → „Run workflow“. Dieser Klick ist sein OK.
 - `main` wird zusätzlich als Image-Tag `edge` veröffentlicht (nur zum Testen, kein Release).
 
 ## Datenbank
