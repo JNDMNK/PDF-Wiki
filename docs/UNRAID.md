@@ -28,9 +28,9 @@ Auf das Container-Symbol klicken → **Logs**, und mir den Text schicken.
 
 ## Test-Stand oder fertige Version
 
-Die Vorlage nutzt `ghcr.io/jndmnk/pdf-wiki:latest`, also die letzte veröffentlichte Version. Wer
-neue Funktionen vorab testen will, ändert beim Container unter **Edit** bei **Repository** das Ende
-in `:edge`.
+Die Vorlage nutzt zurzeit `ghcr.io/jndmnk/pdf-wiki:edge`, also den neuesten Test-Stand. Nach
+einer Veröffentlichung kannst du beim Container unter **Edit** bei **Repository** das Ende in
+`:latest` ändern, dann bekommst du nur fertige Versionen.
 
 ## Neue Version holen
 

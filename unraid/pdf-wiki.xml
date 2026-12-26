@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>pdf-wiki</Name>
-  <Repository>ghcr.io/jndmnk/pdf-wiki:latest</Repository>
+  <Repository>ghcr.io/jndmnk/pdf-wiki:edge</Repository>
   <Registry>https://ghcr.io/jndmnk/pdf-wiki</Registry>
   <Network>bridge</Network>
   <Privileged>false</Privileged>

@@ -1,8 +1,11 @@
 name: Release
 
+# Zwei Wege: einen Git-Tag wie 1.2.3 pushen, oder auf GitHub unter Actions → Release den Knopf
+# "Run workflow" drücken. Die Version kommt in beiden Fällen aus der Datei VERSION.
 on:
   push:
     tags: ["[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -10,14 +13,27 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
-      - name: Tag muss zur Datei VERSION passen
+      - id: version
+        name: Version prüfen
         run: |
-          if [ "$GITHUB_REF_NAME" != "$(cat VERSION)" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME passt nicht zur Version $(cat VERSION)"
+          version="$(cat VERSION)"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            if [ "$GITHUB_REF_NAME" != "$version" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME passt nicht zur Version $version"
+              exit 1
+            fi
+          elif [ "$GITHUB_REF_NAME" != "main" ]; then
+            echo "::error::Releases nur vom Zweig main"
+            exit 1
+          elif git ls-remote --exit-code origin "refs/tags/$version" >/dev/null; then
+            echo "::error::Version $version ist bereits veröffentlicht"
             exit 1
           fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   tests:
     needs: check
@@ -28,11 +44,13 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   release:
-    needs: tests
+    needs: [check, tests]
     runs-on: ubuntu-latest
     permissions:
       contents: write
       packages: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-qemu-action@v4
@@ -48,9 +66,9 @@ jobs:
           images: ghcr.io/jndmnk/pdf-wiki
           flavor: latest=true
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}},enable=true
+            type=semver,pattern={{version}},value=${{ env.VERSION }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.VERSION }}
+            type=semver,pattern={{major}},value=${{ env.VERSION }}
       - uses: docker/build-push-action@v7
         with:
           context: .
@@ -63,6 +81,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          awk -v v="## $GITHUB_REF_NAME" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          awk -v v="## $VERSION" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
           test -s notes.md
-          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+          gh release create "$VERSION" --title "$VERSION" --notes-file notes.md --target "$GITHUB_SHA"
