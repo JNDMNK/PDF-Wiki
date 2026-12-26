@@ -20,6 +20,9 @@ COPY --from=frontend /src/frontend/dist ./static
 COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod 755 /entrypoint.sh && mkdir /data
 
+LABEL net.unraid.docker.icon="https://raw.githubusercontent.com/JNDMNK/PDF-Wiki/main/unraid/icon.png" \
+      net.unraid.docker.webui="http://[IP]:[PORT:3003]/"
+
 ENV PUID=99 PGID=100 TZ=Europe/Berlin PORT=3003
 EXPOSE 3003
 VOLUME ["/data"]

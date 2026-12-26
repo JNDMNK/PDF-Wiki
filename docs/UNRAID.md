@@ -1,4 +1,4 @@
-# Installation auf Unraid (Stand 0.1.0)
+# Installation auf Unraid
 
 > Diese Version hat noch **keine Anmeldung**. Bitte nur im Heimnetz testen und noch nicht über
 > den Nginx Proxy Manager ins Internet stellen.
@@ -26,7 +26,13 @@
 
 Auf das Container-Symbol klicken → **Logs**, und mir den Text schicken.
 
-## Neueren Test-Stand holen
+## Test-Stand oder fertige Version
+
+Die Vorlage nutzt `ghcr.io/jndmnk/pdf-wiki:latest`, also die letzte veröffentlichte Version. Wer
+neue Funktionen vorab testen will, ändert beim Container unter **Edit** bei **Repository** das Ende
+in `:edge`.
+
+## Neue Version holen
 
 Reiter **Docker** → beim Container **Check for Updates** → **apply update**.
 
