@@ -11,7 +11,7 @@
    ```
 
 2. Reiter **Docker** → **Add Container** → bei **Template** den Eintrag `pdf-wiki` wählen.
-3. Ist Port 8000 belegt, bei **Web-Port** eine andere Zahl eintragen.
+3. Ist Port 3003 belegt, bei **Web-Port** eine andere Zahl eintragen.
 4. **APP_URL** kannst du für den Test so lassen. **Apply** klicken.
 5. Nach etwa einer halben Minute auf das Container-Symbol klicken → **WebUI**.
 
@@ -29,3 +29,12 @@ Auf das Container-Symbol klicken → **Logs**, und mir den Text schicken.
 ## Neueren Test-Stand holen
 
 Reiter **Docker** → beim Container **Check for Updates** → **apply update**.
+
+## Von Port 8000 auf 3003 wechseln
+
+Nur nötig, wenn du die App schon mit der ersten Vorlage (Port 8000) angelegt hast. Deine Daten
+bleiben erhalten.
+
+1. Reiter **Docker** → auf das Container-Symbol → **Remove**.
+2. Die Vorlage mit dem Befehl aus Schritt 1 neu laden.
+3. Den Container wie oben ab Schritt 2 neu anlegen.

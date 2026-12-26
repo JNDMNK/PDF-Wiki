@@ -9,6 +9,7 @@
 - **Test-Image `edge`:** jeder Stand von `main`, damit sich das Image vor einem Release auf dem
   Server testen lässt.
 - **Keine öffentliche API-Dokumentation** (`/docs`), weil ohne Anmeldung nichts sichtbar sein soll.
+- **Port:** 3003, im Container und nach außen (Wunsch von Jan).
 - **Standard-Benutzer im Container:** `PUID=99`, `PGID=100` (üblich bei Unraid).
 - **Unraid:** SQLite legt Daten am besten auf eine SSD/Cache-Freigabe. `appdata` liegt dort
   normalerweise bereits.

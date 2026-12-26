@@ -20,8 +20,8 @@ COPY --from=frontend /src/frontend/dist ./static
 COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod 755 /entrypoint.sh && mkdir /data
 
-ENV PUID=99 PGID=100 TZ=Europe/Berlin PORT=8000
-EXPOSE 8000
+ENV PUID=99 PGID=100 TZ=Europe/Berlin PORT=3003
+EXPOSE 3003
 VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen(f\"http://127.0.0.1:{os.environ['PORT']}/api/health\", timeout=4)"]

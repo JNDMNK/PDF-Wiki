@@ -11,10 +11,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_ignore_empty=True)
 
-    app_url: str = "http://localhost:8000"
+    app_url: str = "http://localhost:3003"
     data_dir: Path = Path("/data")
     static_dir: Path = Path("/app/static")
-    port: int = Field(8000, ge=1, le=65535)
+    port: int = Field(3003, ge=1, le=65535)
     max_upload_mb: int = Field(200, ge=1)
     trusted_proxies: str = ""
 

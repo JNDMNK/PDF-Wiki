@@ -9,7 +9,7 @@ trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
 wait_healthy() {
     for _ in $(seq 1 60); do
         docker exec "$name" python -c \
-            "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')" \
+            "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3003/api/health')" \
             >/dev/null 2>&1 && return 0
         sleep 1
     done
