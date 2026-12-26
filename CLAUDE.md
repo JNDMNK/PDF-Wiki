@@ -6,7 +6,8 @@ Softwareentwickler). Mit Jan Deutsch sprechen und verständlich erklären.
 ## Regeln
 
 - Oberfläche, Fehlermeldungen, Doku und Changelog auf Deutsch.
-- Jede Phase endet mit laufenden Tests, Commit und kurzer Anleitung zum Ausprobieren. Dann Jans OK abwarten.
+- Jede Phase endet mit laufenden Tests, Commit und kurzer Anleitung zum Ausprobieren. Danach ohne
+  Rückfrage mit der nächsten Phase weitermachen (Jan, 2026-12-27).
 - Änderungen an `main` nur über Pull Requests. Bei grünen Tests selbst mergen.
 - Releases erst, nachdem Jan die vorgeschlagene Versionsnummer bestätigt hat.
 - Keine Zugangsdaten, echten PDFs oder Normtexte im Repository, Image oder in Tests.

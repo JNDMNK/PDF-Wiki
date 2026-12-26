@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>pdf-wiki</Name>
-  <Repository>ghcr.io/jndmnk/pdf-wiki:edge</Repository>
+  <Repository>ghcr.io/jndmnk/pdf-wiki:latest</Repository>
   <Registry>https://ghcr.io/jndmnk/pdf-wiki</Registry>
   <Network>bridge</Network>
   <Privileged>false</Privileged>
@@ -9,6 +9,7 @@
   <Project>https://github.com/JNDMNK/PDF-Wiki</Project>
   <Overview>Selbst gehostetes Wiki aus PDFs und eigenen Seiten.</Overview>
   <Category>Productivity: Tools:</Category>
+  <Icon>https://raw.githubusercontent.com/JNDMNK/PDF-Wiki/main/unraid/icon.png</Icon>
   <WebUI>http://[IP]:[PORT:3003]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/JNDMNK/PDF-Wiki/main/unraid/pdf-wiki.xml</TemplateURL>
   <ExtraParams>--stop-timeout=30</ExtraParams>

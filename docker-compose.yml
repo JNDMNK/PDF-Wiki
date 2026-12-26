@@ -1,6 +1,6 @@
 services:
   pdf-wiki:
-    image: ghcr.io/jndmnk/pdf-wiki:edge
+    image: ghcr.io/jndmnk/pdf-wiki:latest
     container_name: pdf-wiki
     restart: unless-stopped
     ports:

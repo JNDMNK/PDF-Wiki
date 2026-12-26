@@ -21,6 +21,10 @@ jobs:
 
   tests:
     needs: check
+    # ci.yml enthält den edge-Job; dessen Rechte müssen erlaubt sein, auch wenn er übersprungen wird.
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/ci.yml
 
   release:
