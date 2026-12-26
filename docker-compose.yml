@@ -4,7 +4,7 @@ services:
     container_name: pdf-wiki
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "3003:3003"
     environment:
       APP_URL: https://wiki.example.de   # deine öffentliche HTTPS-Adresse
       TZ: Europe/Berlin

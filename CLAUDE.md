@@ -20,9 +20,9 @@ Softwareentwickler). Mit Jan Deutsch sprechen und verständlich erklären.
 # Backend
 cd backend && uv venv .venv && uv pip install -p .venv -r requirements-dev.txt
 .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/pytest
-APP_URL=http://localhost:8000 DATA_DIR=../data .venv/bin/python -m app
+APP_URL=http://localhost:3003 DATA_DIR=../data .venv/bin/python -m app
 
-# Frontend (leitet /api an den Server auf Port 8000 weiter)
+# Frontend (leitet /api an den Server auf Port 3003 weiter)
 cd frontend && npm ci && npm run dev
 npm run build && npm test
 
