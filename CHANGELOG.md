@@ -18,6 +18,8 @@ Die erste vollständige Fassung.
 - Quer gesetzte Inhalte mitten auf der Seite erscheinen als Bildausschnitt.
 - Abschnittsnummern landeten bei manchen PDFs im vorherigen Absatz, Bildausschnitte zeigten die Nachbarzeile und einzelne Wörter fehlten in der Leseansicht. Ursache waren falsche Schriftangaben im PDF.
 - Bei beschnittenen Seiten saßen Bildausschnitte und Markierungen der Suche versetzt.
+- Als Ausgabedatum wurde manchmal das der abgelösten Ausgabe vorgeschlagen.
+- Die Felder „Bearbeiten“, „Notizen“ und „Inhaltsverzeichnis“ brauchen viel weniger Platz.
 - Vorhandene PDFs werden nach dem Update einmal von selbst neu verarbeitet.
 - Die Bibliothek und der Editor ließen sich seitlich verschieben.
 
