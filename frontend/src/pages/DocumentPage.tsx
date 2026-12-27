@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, formatDate, useApi } from "../api";
 import { useSession } from "../auth/session";
@@ -7,6 +7,7 @@ import { StatusText, TagChip, usePolling } from "../documents/parts";
 import { TagInput } from "../documents/TagInput";
 import { base, busy, type Document, type Version } from "../documents/types";
 import { Upload } from "../documents/Upload";
+import { type Hit, HitBar } from "../reader/HitBar";
 import { Reader } from "../reader/Reader";
 
 // PDF.js ist groß und wird erst geladen, wenn man das Original ansieht.
@@ -33,6 +34,30 @@ function Loaded({ id }: { id: number }) {
     (v) => v.id === Number(params.get("ausgabe") || document.version_id));
 
   usePolling(!!document?.versions.some((v) => busy(v.status)), loaded.reload);
+
+  // Fundstellen, wenn man aus der Suche kommt
+  const query = params.get("q") ?? "";
+  const [hits, setHits] = useState<Hit[]>([]);
+  const [hit, setHit] = useState(0);
+  const versionId = version?.id;
+  useEffect(() => {
+    setHits([]);
+    if (!query || !versionId) return;
+    let current = true;
+    api<Hit[]>(`${base(id, versionId)}/hits?q=${encodeURIComponent(query)}`)
+      .then((found) => {
+        if (!current) return;
+        setHits(found);
+        const wanted = Number(params.get("seite")) || 1;
+        const first = found.findIndex((h) => h.page >= wanted);
+        setHit(Math.max(0, first));
+        setJump((value) => value + 1);
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [id, versionId, query]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = useCallback((changes: Record<string, string>) => {
     setParams((old) => {
@@ -176,13 +201,30 @@ function Loaded({ id }: { id: number }) {
         )}
       </div>
 
+      {query && (
+        <HitBar query={query} hits={hits} index={hit} onSelect={(next) => {
+          setHit(next);
+          show(view, hits[next].page);
+        }} onClose={() => setParams((old) => {
+          const next = new URLSearchParams(old);
+          next.delete("q");
+          return next;
+        }, { replace: true })} />
+      )}
+
       {view === "original" ? (
         <Suspense fallback={<p role="status">Lädt …</p>}>
-          <Original key={files} url={`${files}/file`} page={page} jump={jump} onPage={setPage} />
+          <Original key={files} url={`${files}/file`} page={page} jump={jump} onPage={setPage}
+            hits={hits} current={hit} />
         </Suspense>
       ) : version.status === "done" ? (
         <Reader key={files} base={files} total={version.pages} page={page} jump={jump}
-          onPage={setPage} onOriginal={(number) => show("original", number)} />
+          onPage={setPage} onOriginal={(number) => show("original", number)}
+          query={query} current={hits[hit] && {
+            page: hits[hit].page,
+            nth: hits.slice(0, hit).filter((h) => h.page === hits[hit].page).length,
+            boxes: hits[hit].boxes,
+          }} />
       ) : (
         <p className="muted">Die Leseansicht erscheint, sobald die Verarbeitung fertig ist.</p>
       )}

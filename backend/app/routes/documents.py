@@ -13,7 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from .. import accounts, db
+from .. import accounts, db, search
 from ..processing.metadata import document_number, title_from_filename
 from ..web import Admin, Connection, Editor, SettingsDep, User, client_ip, require_user
 
@@ -177,6 +177,7 @@ def _store(request, user, settings, temporary: Path, sha256, size, filename, doc
             "UPDATE documents SET current_version_id = ?, updated_at = ? WHERE id = ?",
             (version_id, now, document_id),
         )
+        search.index_document(connection, document_id)
         target = settings.file_path(sha256)
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary.replace(target)
@@ -277,6 +278,7 @@ def change_document(document_id: int, body: DocumentChange, user: Editor, connec
                     " SELECT ?, id FROM tags WHERE name = ?",
                     (document_id, name),
                 )
+        search.index_document(connection, document_id)
     return {"ok": True}
 
 
@@ -424,6 +426,18 @@ def pages(
     ]
 
 
+@router.get("/documents/{document_id}/versions/{version_id}/hits")
+def hits(
+    document_id: int,
+    version_id: int,
+    user: User,
+    connection: Connection,
+    q: str = Query(max_length=200),
+):
+    _version(connection, document_id, version_id, user)
+    return search.page_hits(connection, version_id, q)
+
+
 @router.get("/documents/{document_id}/versions/{version_id}/file")
 def original(
     document_id: int,
@@ -473,6 +487,16 @@ def tags(connection: Connection):
     return [dict(row) for row in rows]
 
 
+def _tagged(connection, tag_id: int) -> list[int]:
+    rows = connection.execute("SELECT document_id FROM document_tags WHERE tag_id = ?", (tag_id,))
+    return [row["document_id"] for row in rows]
+
+
+def _reindex(connection, document_ids: list[int]) -> None:
+    for document_id in document_ids:
+        search.index_document(connection, document_id)
+
+
 def _tag(connection, tag_id: int) -> sqlite3.Row:
     row = connection.execute("SELECT * FROM tags WHERE id = ?", (tag_id,)).fetchone()
     if row is None:
@@ -492,6 +516,7 @@ def change_tag(tag_id: int, body: TagChange, user: Editor, connection: Connectio
         raise HTTPException(
             409, "Ein Tag mit diesem Namen gibt es schon. Nutze „Zusammenführen“."
         ) from None
+    _reindex(connection, _tagged(connection, tag_id))
     return {"ok": True}
 
 
@@ -502,12 +527,14 @@ def merge_tag(tag_id: int, body: Merge, user: Editor, connection: Connection):
         _tag(connection, body.into)
         if tag_id == body.into:
             raise HTTPException(409, "Wähle zwei verschiedene Tags.")
+        affected = _tagged(connection, tag_id)
         connection.execute(
             "INSERT OR IGNORE INTO document_tags (document_id, tag_id)"
             " SELECT document_id, ? FROM document_tags WHERE tag_id = ?",
             (body.into, tag_id),
         )
         connection.execute("DELETE FROM tags WHERE id = ?", (tag_id,))
+        _reindex(connection, affected)
     return {"ok": True}
 
 
@@ -516,6 +543,8 @@ def delete_tag(
     tag_id: int, user: Editor, request: Request, connection: Connection
 ) -> dict[Literal["ok"], bool]:
     tag = _tag(connection, tag_id)
+    affected = _tagged(connection, tag_id)
     connection.execute("DELETE FROM tags WHERE id = ?", (tag_id,))
+    _reindex(connection, affected)
     accounts.audit(connection, user["username"], "Tag gelöscht", tag["name"], client_ip(request))
     return {"ok": True}

@@ -258,10 +258,14 @@ def build_blocks(words: list[Word], regions: list[Box], width: float) -> list[di
     def flush_image():
         if image:
             box = union([w.box for line in image for w in line])
+            # Über die ganze Textbreite, damit am Rand nie eine Ziffer oder Einheit fehlt.
+            box = (min(box[0], left), box[1], max(box[2], right), box[3])
             blocks.append({"type": "image", "box": box})
             image.clear()
 
     for section in split_columns(group_lines(free), width):
+        left = min(w.x0 for line in section for w in line)
+        right = max(w.x1 for line in section for w in line)
         for line, unreliable in zip(section, unreliable_lines(section), strict=True):
             add_before = min(w.top for w in line)
             if any(not placed[i] and r[1] <= add_before for i, r in enumerate(regions)):

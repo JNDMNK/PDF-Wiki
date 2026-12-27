@@ -170,6 +170,20 @@ def ocr_graphics(image: Image.Image, words: list[Word], scale: float) -> list[Bo
     return boxes
 
 
+def positions(words: list[Word], width: float, height: float) -> list[list]:
+    """Wortpositionen als Anteile der Seite, zum Markieren von Fundstellen."""
+    return [
+        [
+            w.text,
+            round(w.x0 / width, 4),
+            round(w.top / height, 4),
+            round(w.x1 / width, 4),
+            round(w.bottom / height, 4),
+        ]
+        for w in words
+    ]
+
+
 def process_page(
     plumber: "pdfplumber.PDF",
     document: "pdfium.PdfDocument",
@@ -190,6 +204,7 @@ def process_page(
 
     if has_usable_text(text) and not rotated:
         regions = pdf_regions(plumber_page)
+        words_json = positions(words, *size)
     else:
         image = render(page, OCR_DPI)
         scale = image.width / width
@@ -207,16 +222,7 @@ def process_page(
             words, regions, unsure = [], [(0, 0, width, height)], bool(found) or unsure
         else:
             regions = ocr_graphics(image, found, scale)
-        words_json = [
-            [
-                w.text,
-                round(w.x0 / width, 4),
-                round(w.top / height, 4),
-                round(w.x1 / width, 4),
-                round(w.bottom / height, 4),
-            ]
-            for w in found
-        ]
+        words_json = positions(found, width, height)
 
     blocks = build_blocks(words, regions, size[0])
     if not blocks:
@@ -230,18 +236,24 @@ def process_page(
             continue
         picture = picture or render(page, CROP_DPI)
         sx, sy = picture.width / size[0], picture.height / size[1]
-        pad = 4
+        pad_x, pad_y = 12, 4  # seitlich großzügig: nichts darf abgeschnitten werden
         area = (
-            max(0, int((box[0] - pad) * sx)),
-            max(0, int((box[1] - pad) * sy)),
-            min(picture.width, int((box[2] + pad) * sx) + 1),
-            min(picture.height, int((box[3] + pad) * sy) + 1),
+            max(0, int((box[0] - pad_x) * sx)),
+            max(0, int((box[1] - pad_y) * sy)),
+            min(picture.width, int((box[2] + pad_x) * sx) + 1),
+            min(picture.height, int((box[3] + pad_y) * sy) + 1),
         )
         images += 1
         name = f"p{index + 1:05d}-{images:02d}.webp"
         crop = picture.crop(area)
         crop.save(target / name, "WEBP", quality=85)
         block.update(src=name, width=crop.width, height=crop.height)
+        block["area"] = [
+            round(area[0] / picture.width, 4),
+            round(area[1] / picture.height, 4),
+            round(area[2] / picture.width, 4),
+            round(area[3] / picture.height, 4),
+        ]
 
     return {
         "width": width,

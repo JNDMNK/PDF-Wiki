@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, useApi } from "../api";
+import { findSpans, marked, parseQuery } from "../highlight";
 
 type Block =
   | { type: "paragraph" | "item"; text: string }
   | { type: "heading"; level: number; text: string }
-  | { type: "image"; src: string; width: number; height: number };
+  | { type: "image"; src: string; width: number; height: number; area?: number[] };
 
 type Page = { number: number; source: "pdf" | "ocr"; unsure: boolean; blocks: Block[] };
 
 const CHUNK = 10;
 
 /** Leseansicht: der Inhalt als Webseite, mit den Seitenzahlen des Originals. */
-export function Reader({ base, total, page, jump, onPage, onOriginal }: {
+export function Reader({ base, total, page, jump, onPage, onOriginal, query, current }: {
   base: string;
   total: number;
   page: number;
@@ -19,12 +20,17 @@ export function Reader({ base, total, page, jump, onPage, onOriginal }: {
   jump: number;
   onPage: (page: number) => void;
   onOriginal: (page: number) => void;
+  query: string;
+  /** Die gerade gewählte Fundstelle: Seite, wievielte auf der Seite und ihre Position. */
+  current?: { page: number; nth: number; boxes: number[][] };
 }) {
   const [pages, setPages] = useState<Page[]>([]);
   const [error, setError] = useState("");
   const target = useRef(page);
   const loading = useRef(false);
   const sentinel = useRef<HTMLDivElement>(null);
+  const terms = query ? parseQuery(query) : [];
+  const pointed = useRef("");
   const contents = useApi<{ page: number; level: number; text: string }[]>(`${base}/contents`);
 
   const load = useCallback(async (start: number, count: number, mode: "new" | "add" | "before") => {
@@ -60,6 +66,21 @@ export function Reader({ base, total, page, jump, onPage, onOriginal }: {
       target.current = 0;
     }
   }, [pages]);
+
+  // Zur gewählten Fundstelle scrollen und sie hervorheben.
+  useEffect(() => {
+    const section = current && document.getElementById(`seite-${current.page}`);
+    document.querySelectorAll(".current-hit").forEach((e) => e.classList.remove("current-hit"));
+    if (!current || !section) return;
+    const marks = section.querySelectorAll("mark, .crop.hit");
+    const found = marks[Math.min(current.nth, marks.length - 1)];
+    found?.classList.add("current-hit");
+    const key = `${jump}-${current.page}-${current.nth}`;
+    if (found && pointed.current !== key) {
+      pointed.current = key;
+      found.scrollIntoView({ block: "center" });
+    }
+  });
 
   const last = pages.at(-1)?.number ?? 0;
   const first = pages[0]?.number ?? 1;
@@ -135,9 +156,13 @@ export function Reader({ base, total, page, jump, onPage, onOriginal }: {
           </header>
           {p.blocks.map((block, index) => {
             if (block.type === "image") {
+              // Liegt die Fundstelle in diesem Ausschnitt (Tabelle, Zeichnung)?
+              const [x0, y0, x1, y1] = block.area ?? [0, 0, 0, 0];
+              const hit = current?.page === p.number && current.boxes.some(([a, b, c, d]) =>
+                (a + c) / 2 >= x0 && (a + c) / 2 <= x1 && (b + d) / 2 >= y0 && (b + d) / 2 <= y1);
               return (
                 <a key={index} href={`${base}/images/${block.src}`} target="_blank"
-                  rel="noreferrer" className="crop">
+                  rel="noreferrer" className={hit ? "crop hit" : "crop"}>
                   <img src={`${base}/images/${block.src}`} width={block.width}
                     height={block.height} loading="lazy"
                     alt={`Ausschnitt aus dem Original, Seite ${p.number}`} />
@@ -146,9 +171,15 @@ export function Reader({ base, total, page, jump, onPage, onOriginal }: {
             }
             if (block.type === "heading") {
               const Heading = (["h2", "h3", "h4"] as const)[block.level - 1] ?? "h4";
-              return <Heading key={index}>{block.text}</Heading>;
+              return (
+                <Heading key={index}>{marked(block.text, findSpans(block.text, terms))}</Heading>
+              );
             }
-            return <p key={index} className={block.type}>{block.text}</p>;
+            return (
+              <p key={index} className={block.type}>
+                {marked(block.text, findSpans(block.text, terms))}
+              </p>
+            );
           })}
         </section>
       ))}

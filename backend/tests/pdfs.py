@@ -120,3 +120,27 @@ def scan_pdf() -> bytes:
     buffer = io.BytesIO()
     image.save(buffer, "PDF", resolution=200)
     return buffer.getvalue()
+
+
+def search_pdf() -> bytes:
+    """Alle Suchbeispiele aus dem Auftrag."""
+
+    def draw(pdf):
+        _lines(
+            pdf,
+            60,
+            HEIGHT - 60,
+            [
+                "Der Leitungsschutz-",
+                "schalter schützt die Leitung.",
+                "Jede Schutzmaßnahme ist zu prüfen.",
+                "Ein FI schützt Personen, PE ist der Schutzleiter im TN System.",
+                "Maßgeblich ist VDE 0100-410 in der jeweils gültigen Fassung.",
+                "Der Filter und die Pumpe bleiben außen vor.",
+            ],
+        )
+        pdf.showPage()
+        _lines(pdf, 60, HEIGHT - 60, ["Auf der zweiten Seite steht nochmal ein Schutzschalter."])
+        pdf.showPage()
+
+    return _finish(draw)

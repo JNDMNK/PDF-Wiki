@@ -41,10 +41,20 @@
 - **Hochladen** als einzelner Datenstrom je Datei, damit große Dateien nicht im Speicher landen.
 - **Löschen:** Papierkorb für Bearbeiter, endgültig löschen nur für Admins.
 
+## Suche (0.4.0)
+
+- **Zwei Indizes** in SQLite FTS5: Wortteile (Trigramme, ab drei Zeichen) und ganze Wörter (für
+  FI, PE, TN und "Wortgruppen").
+- **Vereinheitlichung:** klein, ß als ss, ä/ö/ü als ae/oe/ue, Bindestriche und Schrägstriche als
+  Leerzeichen. "Prüfung" findet man auch mit "pruefung", nicht aber mit "prufung".
+- **Treffer:** Alle Begriffe müssen auf derselben Seite stehen (oder in Titel, Nummer, Tags).
+- **Ausschnitte nur aus dem Text der Leseansicht:** Tabellenwerte werden nie nachgesetzt.
+- **Tempo** (500 PDFs, 50.000 Seiten, erzeugte Daten, gemessen 2026-12-27): alle Beispielsuchen
+  unter 0,7 Sekunden, Datenbank 0,7 GB. Nachmessen: `python tools/measure_search.py` im Ordner
+  `backend`. Auf dem Unraid-Server hängt das Tempo von dessen Hardware ab.
+
 ## Geplant
 
 - **PDF-Bibliotheken:** pypdfium2 und pdfplumber statt PyMuPDF (PyMuPDF steht unter AGPL).
-- **Suche:** SQLite FTS5 mit Trigramm-Index für Wortteile, zusätzlich ein Wort-Index für kurze
-  Begriffe wie FI, PE, TN.
 - **Ausgaben:** Ein Dokument hat eine oder mehrere Ausgaben (je eine unveränderte PDF). Darauf baut
   der Vergleich in 1.1.0 auf.
