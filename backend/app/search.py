@@ -116,9 +116,11 @@ def _matches(connection, term: Term, include_old: bool, user_id: int) -> list[sq
         f"SELECT e.id, e.kind, e.document_id, e.version_id, e.page, e.ref_id FROM {table} f"
         " JOIN search_entries e ON e.id = f.rowid"
         " LEFT JOIN documents d ON d.id = e.document_id"
+        " LEFT JOIN versions v ON v.id = e.version_id"
         " LEFT JOIN notes n ON e.kind = 'note' AND n.id = e.ref_id"
         " LEFT JOIN articles a ON e.kind = 'article' AND a.id = e.ref_id"
         f" WHERE {table} MATCH ? AND d.deleted_at IS NULL AND a.deleted_at IS NULL"
+        " AND coalesce(v.pending, 0) = 0"  # ungeprüfte Ausgaben bleiben verborgen
         " AND (e.kind != 'note' OR n.visibility = 'all' OR n.user_id = ?)"
         f"{current}",
         (quoted, user_id),
