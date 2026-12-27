@@ -100,3 +100,8 @@
 - Die Unterlänge aus dem PDF wird nicht verwendet: sie ist oft falsch und verschiebt ganze Zeilen.
   Für alle Schriften gilt derselbe Wert zur Grundlinie.
 - Alle Positionen beziehen sich auf den sichtbaren Ausschnitt der Seite (CropBox).
+
+## Zerrissener Text
+
+- Besteht eine Seite auffällig oft aus sinnlosen Bruchstücken, wird dem Textteil der PDF nicht
+  vertraut: Die Texterkennung liest das gerenderte Bild. Unsichere Zahlen bleiben dabei Bild.
