@@ -9,6 +9,6 @@ export default defineConfig({
     react(),
     { name: "app-title", transformIndexHtml: (html) => html.replaceAll("%APP_TITLE%", app.title) },
   ],
-  server: { proxy: { "/api": "http://localhost:3003" } },
+  server: { proxy: { "/api": "http://localhost:3003", "/manifest.webmanifest": "http://localhost:3003" } },
   test: { environment: "jsdom" },
 } as never);

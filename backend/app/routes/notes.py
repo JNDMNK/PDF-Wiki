@@ -3,12 +3,12 @@
 import json
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .. import accounts, db, search
 from ..textfold import fold
-from ..web import Connection, User, require_user
+from ..web import Connection, User, client_ip, require_user
 
 router = APIRouter(prefix="/api", dependencies=[Depends(require_user)])
 
@@ -160,9 +160,17 @@ def change_note(note_id: int, body: NoteChange, user: User, connection: Connecti
 
 
 @router.delete("/notes/{note_id}")
-def delete_note(note_id: int, user: User, connection: Connection):
+def delete_note(note_id: int, user: User, request: Request, connection: Connection):
     with db.transaction(connection):
-        _note(connection, note_id, user, allow_admin=True)
+        note = _note(connection, note_id, user, allow_admin=True)
+        if note["user_id"] != user["id"]:
+            accounts.audit(
+                connection,
+                user["username"],
+                "Fremde Notiz gelöscht",
+                f"Seite {note['page']}",
+                client_ip(request),
+            )
         connection.execute("DELETE FROM notes WHERE id = ?", (note_id,))
         search.index_note(connection, note_id)
     return {"ok": True}

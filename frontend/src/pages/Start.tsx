@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { useApi } from "../api";
+import { SearchBox } from "../components/SearchBox";
 import { DocumentList } from "../documents/parts";
 import type { Summary } from "../documents/types";
 
@@ -15,6 +16,7 @@ export function Start() {
   return (
     <>
       <h1>Willkommen</h1>
+      <SearchBox big />
       {home.error && <p className="error" role="alert">{home.error}</p>}
       {home.data && home.data.added.length === 0 && (
         <p className="card">

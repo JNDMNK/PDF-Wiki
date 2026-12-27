@@ -7,9 +7,9 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 
-from . import db, project
+from . import backups, db, project
 from .config import Settings
-from .routes import account, admin, articles, auth, documents, notes, search
+from .routes import account, admin, articles, auth, documents, notes, search, system
 from .security import RateLimiter
 from .web import require_user
 from .worker import Worker
@@ -32,12 +32,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        backups.apply_pending(settings)
         db.migrate(settings.database_path, settings.backup_dir)
         auth.prepare_setup(settings)
         app.state.worker.start()
+        scheduler = backups.Scheduler(settings)
+        scheduler.start()
         try:
             yield
         finally:
+            scheduler.stop()
             app.state.worker.stop()
 
     # Keine öffentliche API-Dokumentation: sie würde ohne Anmeldung Inhalte zeigen.
@@ -86,6 +90,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         search.router,
         notes.router,
         articles.router,
+        system.router,
     ):
         app.include_router(router)
 
@@ -113,6 +118,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/changelog", dependencies=[Depends(require_user)])
     def changelog():
         return {"markdown": project.changelog()}
+
+    # Für "Zum Startbildschirm hinzufügen". Enthält nichts Vertrauliches, darum ohne Anmeldung.
+    @app.get("/manifest.webmanifest", include_in_schema=False)
+    def manifest():
+        title = project.app_info()["title"]
+        icon = [
+            {
+                "src": f"/icon-{size}.png",
+                "sizes": f"{size}x{size}",
+                "type": "image/png",
+                "purpose": "any maskable",
+            }
+            for size in (192, 512)
+        ]
+        return JSONResponse(
+            {
+                "name": title,
+                "short_name": title,
+                "lang": "de",
+                "start_url": "/",
+                "display": "standalone",
+                "background_color": "#15171a",
+                "theme_color": "#15171a",
+                "icons": icon,
+            },
+            media_type="application/manifest+json",
+        )
 
     static_root = settings.static_dir.resolve()
 

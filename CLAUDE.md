@@ -51,6 +51,10 @@ Neben: neue Funktion ohne Beeinträchtigung. Korrektur: Fehlerbehebung.
 - Die Originaldatei wird nie verändert. Alles unter `/data/derived` ist neu erzeugbar.
 - Test-PDFs nur selbst erzeugen (`backend/tests/pdfs.py`).
 
+## Sicherung
+
+Neue Datenordner unter `/data` gehören in `backups.FOLDERS`, sonst fehlen sie in der Sicherung.
+
 ## Datenbank
 
 Jede Änderung ist eine neue Datei `backend/app/migrations/NNNN_name.sql` (lückenlos nummeriert,

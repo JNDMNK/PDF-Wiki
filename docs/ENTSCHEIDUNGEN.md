@@ -76,3 +76,14 @@
 - Bilder sind PNG, JPG, GIF oder WebP bis 10 MB. SVG ist ausgeschlossen, weil es Skripte enthalten kann.
   Sie liegen unter `/data/assets` und gehören in die Sicherung.
 
+## Abschluss (1.0.0)
+
+- Eine Sicherung ist eine unkomprimierte `.tar` mit Datenbank, Originalen, Bildern und erzeugten
+  Ansichten. So ist eine wiederhergestellte App sofort benutzbar, ohne alles neu zu verarbeiten.
+- Wiederhergestellt wird nur beim Start, bevor die Datenbank geöffnet ist. Der bisherige Stand wird
+  verschoben, nicht gelöscht. Alte Sitzungen werden ungültig.
+- Automatisch: wöchentlich, drei Stück. Häufiger braucht bei vielen PDFs viel Platz.
+- Installierbar als App über ein Manifest, ohne Service Worker: geschützte Inhalte sollen nicht auf
+  dem Gerät zwischengespeichert werden.
+- `/manifest.webmanifest` und die Symbole sind ohne Anmeldung abrufbar. Sie enthalten nur den Namen.
+

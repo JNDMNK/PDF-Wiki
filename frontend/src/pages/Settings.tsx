@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, useApi } from "../api";
 import { roleNames, useSession } from "../auth/session";
@@ -13,6 +13,11 @@ const themes: { value: Theme; label: string }[] = [
 
 export function Settings() {
   const [theme, setTheme] = useState(loadTheme);
+  useEffect(() => {
+    const changed = () => setTheme(loadTheme());
+    window.addEventListener("theme", changed);
+    return () => window.removeEventListener("theme", changed);
+  }, []);
   const info = useApi<{ version: string }>("/api/app");
   const changelog = useApi<{ markdown: string }>("/api/changelog");
   const { user, reload } = useSession();
@@ -28,6 +33,8 @@ export function Settings() {
           <>
             <Link className="button" to="/einstellungen/benutzer">Benutzer</Link>
             <Link className="button" to="/einstellungen/protokoll">Protokoll</Link>
+            <Link className="button" to="/einstellungen/system">Status und System</Link>
+            <Link className="button" to="/einstellungen/sicherung">Sicherung</Link>
           </>
         )}
         <button type="button" className="button"

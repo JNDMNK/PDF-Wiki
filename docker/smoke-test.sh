@@ -57,4 +57,10 @@ code="$(docker inspect -f '{{.State.ExitCode}}' "$name")"
 [ "$code" = "0" ] || { echo "Beenden mit Code $code"; docker logs "$name"; exit 1; }
 docker start "$name" >/dev/null
 wait_healthy
+# Sichern und Wiederherstellen über die Befehle im Container
+backup="$(docker exec "$name" python -m app.cli backup | sed -n 's#.*/##p')"
+docker exec "$name" python -m app.cli restore "$backup" >/dev/null
+docker restart -t 30 "$name" >/dev/null
+wait_healthy
+docker logs "$name" 2>&1 | grep -q "wiederhergestellt" || { echo "Nicht wiederhergestellt"; docker logs "$name"; exit 1; }
 echo "Smoke-Test bestanden"

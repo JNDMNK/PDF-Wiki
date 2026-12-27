@@ -24,6 +24,16 @@ Die Anmeldung braucht HTTPS mit deiner Domain. Richte nach der Installation den
 - Unter **Einstellungen → Benutzer** einen Einladungslink erstellen.
 - In der **Bibliothek** ein PDF mit Text und einen Scan hochladen, dann beide Ansichten ansehen.
 
+## Als App aufs Handy
+
+Die Seite im Browser öffnen, dann **Zum Startbildschirm hinzufügen** (iPhone: über das
+Teilen-Menü, Android: über das Menü mit den drei Punkten). Die App braucht eine Verbindung zum
+Server, sie speichert aus Sicherheitsgründen keine Dokumente auf dem Gerät.
+
+## Sicherung
+
+Siehe [Sicherung und Wiederherstellung](SICHERUNG.md).
+
 ## Wenn etwas nicht klappt
 
 Auf das Container-Symbol klicken → **Logs**, und mir den Text schicken.
