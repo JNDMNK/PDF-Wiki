@@ -92,3 +92,22 @@ def test_connection_can_move_between_request_threads(paths):
     with db.connect(database) as connection, ThreadPoolExecutor(1) as other_thread:
         query = other_thread.submit(lambda: connection.execute("SELECT 1").fetchone()[0])
         assert query.result() == 1
+
+
+def test_update_from_an_earlier_version_keeps_the_data(tmp_path):
+    """Stand 0.3.0 mit Daten, dann alle neueren Updates: nichts geht verloren."""
+    old = tmp_path / "alt"
+    old.mkdir()
+    for path in sorted(db.MIGRATIONS_DIR.glob("000[1-3]_*.sql")):
+        (old / path.name).write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+    database = tmp_path / "wiki.sqlite3"
+    db.migrate(database, tmp_path / "backups", old)
+    with db.connect(database) as connection:
+        connection.execute("INSERT INTO tags (name, color) VALUES ('KNX', '#000000')")
+
+    db.migrate(database, tmp_path / "backups")
+
+    with db.connect(database) as connection:
+        assert connection.execute("SELECT name FROM tags").fetchone()["name"] == "KNX"
+        assert db.schema_version(connection) == len(db.load_migrations())
+    assert list((tmp_path / "backups").glob("vor-update-stand3-*"))

@@ -4,7 +4,7 @@ import argparse
 import os
 import sys
 
-from . import accounts, db
+from . import accounts, backups, db
 from .config import Settings
 
 
@@ -34,14 +34,41 @@ def reset_admin(settings: Settings, username: str) -> int:
     return 0
 
 
+def backup(settings: Settings) -> int:
+    print(f"Sicherung angelegt: {backups.create(settings)}")
+    return 0
+
+
+def restore(settings: Settings, name: str | None) -> int:
+    if not name:
+        found = [item["name"] for item in backups.listing(settings)]
+        print("Vorhandene Sicherungen:\n" + "\n".join(found or ["keine"]))
+        return 0 if found else 1
+    try:
+        backups.request_restore(settings, name)
+    except backups.BackupError as error:
+        print(error)
+        return 1
+    print("Vorgemerkt. Starte jetzt den Container neu, dann wird wiederhergestellt.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     commands = parser.add_subparsers(dest="command", required=True)
     reset = commands.add_parser("reset-admin", help="Ausgesperrten Admin wieder hereinlassen")
     reset.add_argument("username")
+    commands.add_parser("backup", help="Sofort eine Sicherung anlegen")
+    again = commands.add_parser("restore", help="Sicherung beim nächsten Start wiederherstellen")
+    again.add_argument("name", nargs="?", help="Dateiname aus /data/backups")
     arguments = parser.parse_args(argv)
     drop_root()
-    return reset_admin(Settings(), arguments.username)
+    settings = Settings()
+    if arguments.command == "backup":
+        return backup(settings)
+    if arguments.command == "restore":
+        return restore(settings, arguments.name)
+    return reset_admin(settings, arguments.username)
 
 
 if __name__ == "__main__":

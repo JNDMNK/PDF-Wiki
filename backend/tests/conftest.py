@@ -13,6 +13,11 @@ HEADERS = {"X-Requested-With": "pdf-wiki", "Origin": "http://localhost:3003"}
 
 
 @pytest.fixture
+def settings(app):
+    return app.state.settings
+
+
+@pytest.fixture
 def app(tmp_path):
     static = tmp_path / "static"
     static.mkdir()

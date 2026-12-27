@@ -4,6 +4,7 @@ import app from "../../app.json";
 import { useSession } from "./auth/session";
 import { Icon, type IconName } from "./components/Icon";
 import { SearchBox } from "./components/SearchBox";
+import { ThemeToggle } from "./components/ThemeToggle";
 import { Account } from "./pages/Account";
 import { AuditLog } from "./pages/AuditLog";
 import { DocumentPage } from "./pages/DocumentPage";
@@ -14,6 +15,7 @@ import { Articles } from "./articles/Articles";
 import { Editor } from "./articles/Editor";
 import { Settings } from "./pages/Settings";
 import { Start } from "./pages/Start";
+import { BackupPage, System } from "./pages/System";
 import { Tags } from "./pages/Tags";
 import { Trash } from "./pages/Trash";
 import { Users } from "./pages/Users";
@@ -41,6 +43,7 @@ export function App() {
         </button>
         <span className="brand">{app.title}</span>
         <SearchBox />
+        <ThemeToggle />
       </header>
 
       <nav className="nav" aria-label="Hauptmenü">
@@ -78,6 +81,8 @@ export function App() {
             <>
               <Route path="/einstellungen/benutzer" element={<Users />} />
               <Route path="/einstellungen/protokoll" element={<AuditLog />} />
+              <Route path="/einstellungen/system" element={<System />} />
+              <Route path="/einstellungen/sicherung" element={<BackupPage />} />
             </>
           )}
           <Route path="*" element={<p>Diese Seite gibt es nicht.</p>} />

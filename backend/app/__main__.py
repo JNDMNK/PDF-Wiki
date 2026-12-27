@@ -6,7 +6,7 @@ import sys
 import uvicorn
 from pydantic import ValidationError
 
-from . import db, project
+from . import backups, db, project
 from .config import Settings
 from .main import create_app
 
@@ -29,6 +29,7 @@ def main() -> int:
     )
     try:
         # Vor dem Start, damit ein Fehler den Start sauber abbricht.
+        backups.apply_pending(settings)
         db.migrate(settings.database_path, settings.backup_dir)
     except db.DatabaseError as error:
         log.error("Start abgebrochen: %s", error)

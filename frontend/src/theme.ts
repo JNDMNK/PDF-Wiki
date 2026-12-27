@@ -18,4 +18,5 @@ export function applyTheme(theme: Theme): void {
   } catch {
     /* Ohne Speicher gilt die Wahl nur bis zum Neuladen. */
   }
+  window.dispatchEvent(new Event("theme"));
 }

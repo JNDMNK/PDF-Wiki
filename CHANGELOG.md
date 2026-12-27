@@ -1,5 +1,25 @@
 # Änderungen
 
+## 1.0.0
+
+Die erste vollständige Fassung.
+
+### Neu
+
+- Sicherung per Knopf und nach Zeitplan, Herunterladen und Wiederherstellen.
+- Übersicht „Status und System“ für Admins.
+- Als App auf dem Startbildschirm installierbar.
+- Umschalter Hell/Dunkel oben auf jeder Seite und große Suche auf der Startseite.
+
+### Behoben
+
+- Die Bibliothek und der Editor ließen sich seitlich verschieben.
+
+### Das musst du beachten
+
+- Ab jetzt sichert die App einmal pro Woche von selbst. Die Sicherungen brauchen etwa so viel Platz
+  wie deine Daten, mal drei. Ändern kannst du das unter **Einstellungen → Sicherung**.
+
 ## 0.5.0
 
 ### Neu

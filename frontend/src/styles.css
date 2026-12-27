@@ -76,7 +76,7 @@ h1, h2 { hyphens: auto; }
 .gate { max-width: 26rem; margin: 0 auto; padding: 2rem 1.25rem; overflow-wrap: anywhere; }
 .form { display: grid; gap: 0.9rem; margin-top: 0.75rem; }
 .field { display: grid; gap: 0.25rem; }
-input:not([type="radio"], [type="search"]), select {
+input:not([type="radio"], [type="search"], .visually-hidden), select {
   width: 100%; min-height: 44px; padding: 0 0.75rem; font: inherit; color: inherit;
   background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
 }
@@ -265,3 +265,15 @@ mark.current-hit { background: #f2a62b; color: #000; outline: 2px solid #b36b00;
   border-left: 4px solid var(--accent); border-radius: 8px; }
 .hintbox.achtung, .hintbox.wichtig { background: light-dark(#fdf0d0, #4a3a12);
   border-color: #c98a00; }
+
+.theme-toggle { flex: none; min-width: 44px; min-height: 44px; font-size: 1.25rem; color: inherit;
+  background: none; border: 0; border-radius: 8px; cursor: pointer; }
+.facts { display: grid; gap: 0; margin: 0; }
+.facts div { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; justify-content: space-between;
+  padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+@media (max-width: 420px) { .brand { display: none; } }
+fieldset.card { margin: 0.75rem 0; }
+.searchform.big { margin-bottom: 1rem; }
+.searchform.big .search { min-height: 56px; font-size: 1.05rem; }
