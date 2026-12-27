@@ -5,7 +5,31 @@ import type { Hit } from "./HitBar";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
-type Pdf = Awaited<ReturnType<typeof pdfjs.getDocument>["promise"]>;
+export type Pdf = Awaited<ReturnType<typeof pdfjs.getDocument>["promise"]>;
+
+/** Lädt ein PDF samt Seitenverhältnis der ersten Seite. */
+export function usePdf(url: string) {
+  const [loaded, setLoaded] = useState<{ pdf: Pdf; ratio: number }>();
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const task = pdfjs.getDocument({
+      url,
+      cMapUrl: "/pdfjs/cmaps/",
+      standardFontDataUrl: "/pdfjs/standard_fonts/",
+      wasmUrl: "/pdfjs/wasm/",
+    });
+    task.promise
+      .then(async (pdf) => {
+        const first = (await pdf.getPage(1)).getViewport({ scale: 1 });
+        setLoaded({ pdf, ratio: first.height / first.width });
+      })
+      .catch(() => setError("Das PDF konnte nicht angezeigt werden."));
+    return () => {
+      task.destroy();
+    };
+  }, [url]);
+  return { pdf: loaded?.pdf, ratio: loaded?.ratio ?? 1.414, error };
+}
 
 /** Originalansicht: das unveränderte PDF mit Zoom und Seitensprung. */
 export default function Original({ url, page, jump, onPage, hits, current, notes, onNotes }: {
@@ -19,32 +43,11 @@ export default function Original({ url, page, jump, onPage, hits, current, notes
   /** Zu den Notizen dieser Seite springen. */
   onNotes: (page: number) => void;
 }) {
-  const [pdf, setPdf] = useState<Pdf>();
-  const [ratio, setRatio] = useState(1.414);
+  const { pdf, ratio, error } = usePdf(url);
   const [zoom, setZoom] = useState(1);
   const [width, setWidth] = useState(0);
-  const [error, setError] = useState("");
   const container = useRef<HTMLDivElement>(null);
   const wanted = useRef(page);
-
-  useEffect(() => {
-    const task = pdfjs.getDocument({
-      url,
-      cMapUrl: "/pdfjs/cmaps/",
-      standardFontDataUrl: "/pdfjs/standard_fonts/",
-      wasmUrl: "/pdfjs/wasm/",
-    });
-    task.promise
-      .then(async (loaded) => {
-        const first = (await loaded.getPage(1)).getViewport({ scale: 1 });
-        setRatio(first.height / first.width);
-        setPdf(loaded);
-      })
-      .catch(() => setError("Das PDF konnte nicht angezeigt werden."));
-    return () => {
-      task.destroy();
-    };
-  }, [url]);
 
   useEffect(() => {
     const element = container.current;
@@ -118,14 +121,14 @@ export default function Original({ url, page, jump, onPage, hits, current, notes
 }
 
 /** Eine Seite. Gezeichnet wird nur, was in der Nähe des Bildschirms ist. */
-function Sheet({ pdf, number, width, ratio, boxes, notes, onNotes }: {
-  notes: { boxes: number[][] }[];
-  onNotes: () => void;
+export function Sheet({ pdf, number, width, ratio, boxes, notes = [], onNotes }: {
+  notes?: { boxes: number[][] }[];
+  onNotes?: () => void;
   pdf: Pdf;
   number: number;
   width: number;
   ratio: number;
-  boxes: { box: number[]; current: boolean }[];
+  boxes: { box: number[]; current?: boolean; tone?: "removed" | "added" }[];
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -181,8 +184,8 @@ function Sheet({ pdf, number, width, ratio, boxes, notes, onNotes }: {
           height: `${(y1 - y0) * 100}%`,
         }} />
       )))}
-      {boxes.map(({ box: [x0, y0, x1, y1], current }, index) => (
-        <span key={index} className={current ? "box current-hit" : "box"} style={{
+      {boxes.map(({ box: [x0, y0, x1, y1], current, tone }, index) => (
+        <span key={index} className={`box ${current ? "current-hit" : ""} ${tone ?? ""}`} style={{
           left: `${x0 * 100}%`,
           top: `${y0 * 100}%`,
           width: `${(x1 - x0) * 100}%`,

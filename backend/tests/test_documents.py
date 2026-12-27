@@ -149,7 +149,9 @@ def test_new_edition_replaces_the_old_one_which_stays_readable(app, admin):
     process(app)
     second = upload(admin.client, pdfs.text_pdf("B"), document_id=first["document_id"]).json()
     process(app)
-    document = admin.client.get(f"/api/documents/{first['document_id']}").json()
+    url = f"/api/documents/{first['document_id']}"
+    admin.client.post(f"{url}/versions/{second['version_id']}/accept", json={})
+    document = admin.client.get(url).json()
     assert document["version_id"] == second["version_id"]
     assert document["version_count"] == 2
     old = f"/api/documents/{first['document_id']}/versions/{first['version_id']}"
