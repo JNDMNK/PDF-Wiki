@@ -1,5 +1,17 @@
 # Änderungen
 
+## 1.1.0
+
+### Neu
+
+- Eine neue PDF-Ausgabe mit der alten vergleichen: Änderungen sind auf beiden Originalseiten rot und grün markiert, neue, entfallene und nur in der Zeichnung geänderte Seiten werden genannt.
+- Erst nach der Prüfung die alte durch die neue ersetzen oder die neue verwerfen. Die alte bleibt unter „Ausgaben“ abrufbar, und frühere Ausgaben lassen sich jederzeit vergleichen.
+- Beim Ersetzen Notizen übernehmen, deren Stelle noch vorhanden ist.
+
+### Geändert
+
+- Eine neue Ausgabe ersetzt nicht mehr sofort. Bis zur Prüfung sehen Leser und Suche die bisherige.
+
 ## 1.0.0
 
 Die erste vollständige Fassung.

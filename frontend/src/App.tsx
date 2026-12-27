@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { NavLink, Route, Routes, useLocation } from "react-router";
 import app from "../../app.json";
 import { useSession } from "./auth/session";
@@ -19,6 +19,9 @@ import { BackupPage, System } from "./pages/System";
 import { Tags } from "./pages/Tags";
 import { Trash } from "./pages/Trash";
 import { Users } from "./pages/Users";
+
+// Braucht PDF.js und wird erst beim Öffnen geladen.
+const Compare = lazy(() => import("./pages/Compare"));
 
 const pages: { path: string; label: string; icon: IconName }[] = [
   { path: "/", label: "Start", icon: "start" },
@@ -61,6 +64,8 @@ export function App() {
           <Route path="/bibliothek" element={<Library />} />
           <Route path="/suche" element={<Search />} />
           <Route path="/dokument/:id" element={<DocumentPage />} />
+          <Route path="/dokument/:id/vergleich"
+            element={<Suspense fallback={<p role="status">Lädt …</p>}><Compare /></Suspense>} />
           {user.role !== "reader" && (
             <>
               <Route path="/bibliothek/tags" element={<Tags />} />
