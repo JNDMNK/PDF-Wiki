@@ -14,6 +14,9 @@ MATH = set("=∑∫∏√≤≥±≈≠∆∂∞·×÷∝")
 BULLET = re.compile(r"^(?:[•▪‣◦●–-]|\d{1,2}[.)]|[a-z]\))$")
 NUMBERING = re.compile(r"^(?:\d{1,3}|[A-Z])(?:\.\d{1,3})*\.?$")
 HEADING_NUMBER = re.compile(r"^(\d{1,2}(?:\.\d{1,3})*)\.?\s+[A-ZÄÖÜ]")
+# Punktreihe in einem Verzeichnis, z. B. "Anzeige ........ 34"
+LEADER = re.compile(r"(?:\.\s?){5,}|…{2,}|(?:·\s?){5,}")
+ENDS_WITH_PAGE = re.compile(r"(?:\d{1,4}|[ivxl]{1,6})$")
 NO_JOIN = {"und", "oder", "sowie", "bzw.", "bzw", "bis"}
 
 
@@ -158,10 +161,21 @@ def looks_like_formula(line: list[Word]) -> bool:
     return any(w.size < 0.8 * size and abs(w.bottom - base) > 0.15 * size for w in line)
 
 
+def is_contents_line(line: list[Word]) -> bool:
+    """Eindeutig ein Eintrag im Verzeichnis: eine Punktreihe und am Ende die Seitenzahl."""
+    text = text_of(line)
+    found = list(LEADER.finditer(text))
+    if len(found) != 1 or len(segments(line)) > 3:
+        return False
+    return bool(ENDS_WITH_PAGE.match(text[found[0].end() :].strip()))
+
+
 def unreliable_lines(lines: list[list[Word]]) -> list[bool]:
     """Welche Zeilen dürfen nicht als Text erscheinen?"""
     parts = [segments(line) for line in lines]
-    tabular = [len(p) >= 2 for p in parts]
+    tabular = [
+        len(p) >= 2 and not is_contents_line(line) for p, line in zip(parts, lines, strict=True)
+    ]
     flags = []
     for index, line in enumerate(lines):
         flag = looks_like_formula(line)
@@ -248,7 +262,9 @@ def build_blocks(words: list[Word], regions: list[Box], width: float) -> list[di
         size = median(w.size for w in words_in)
         level = heading_level(text, size, all(w.bold for w in words_in), body)
         block = {"type": "paragraph", "text": text, "box": union([w.box for w in words_in])}
-        if level and len(paragraph) <= 3:
+        if is_contents_line(paragraph[-1]):
+            block.update(type="item", text=" ".join(LEADER.sub(" … ", text).split()))
+        elif level and len(paragraph) <= 3:
             block.update(type="heading", level=level)
         elif BULLET.match(paragraph[0][0].text):
             block["type"] = "item"
@@ -286,6 +302,8 @@ def build_blocks(words: list[Word], regions: list[Box], width: float) -> list[di
                 if gap > 0.8 * height or changed > 0.8 or bold_change or BULLET.match(line[0].text):
                     flush_paragraph()
             paragraph.append(line)
+            if is_contents_line(line):
+                flush_paragraph()  # jeder Verzeichniseintrag steht für sich
         flush_paragraph()
         flush_image()
 

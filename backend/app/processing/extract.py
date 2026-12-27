@@ -16,6 +16,7 @@ OCR_DPI = 250
 CROP_DPI = 144
 MAX_PIXELS = 25_000_000
 OCR_TIMEOUT = 180
+MARGIN = 0.1  # Anteil der Seitenbreite, in dem gedrehte Schrift als Randvermerk gilt
 
 
 def render(page: "pdfium.PdfPage", dpi: int) -> Image.Image:
@@ -46,6 +47,70 @@ def pdf_words(page) -> list[Word]:
             bold="bold" in w["fontname"].lower(),
         )
         for w in words
+    ]
+
+
+def split_rotated(page) -> tuple:
+    """Trennt gedrehte Schrift ab: sie zerfiele sonst in einzelne Buchstaben.
+
+    Vermerke am äußersten Rand (z. B. Lizenzhinweise beim Download) bleiben weg. Gedrehte
+    Schrift mitten auf der Seite, etwa eine quer gesetzte Tabelle, wird zum Bildausschnitt;
+    ihre Wörter dienen nur der Suche.
+
+    Liefert die Seite ohne gedrehte Schrift, die Wörter aus der gedrehten und ihre Bereiche.
+    """
+    level = page.filter(lambda o: o["object_type"] != "char" or o["upright"])
+    turned = [
+        c
+        for c in page.chars
+        if not c["upright"]
+        and c["x1"] > MARGIN * page.width
+        and c["x0"] < (1 - MARGIN) * page.width
+    ]
+    if not turned:
+        return level, [], []
+    words = turned_words(turned)
+    return level, words, merge_boxes([w.box for w in words], margin=15)
+
+
+def turned_words(chars: list[dict]) -> list[Word]:
+    """Setzt senkrechte Schrift zu Wörtern zusammen: je Zeile von unten nach oben bzw. umgekehrt."""
+    upwards = sum(c["matrix"][1] > 0 for c in chars) * 2 >= len(chars)
+    lines: list[list[dict]] = []
+    for char in sorted(chars, key=lambda c: c["x0"] if upwards else -c["x0"]):
+        if lines and abs(char["x0"] - lines[-1][-1]["x0"]) < 0.5 * char["size"]:
+            lines[-1].append(char)
+        else:
+            lines.append([char])
+
+    words: list[list[dict]] = []
+    for line in lines:
+        line.sort(key=lambda c: -c["bottom"] if upwards else c["top"])
+        previous = None
+        for char in line:
+            if char["text"].isspace():
+                previous = None
+                continue
+            if previous is not None:
+                gap = (
+                    previous["top"] - char["bottom"]
+                    if upwards
+                    else char["top"] - previous["bottom"]
+                )
+            if previous is None or gap > 0.2 * char["size"]:
+                words.append([])
+            words[-1].append(char)
+            previous = char
+    return [
+        Word(
+            text="".join(c["text"] for c in word),
+            x0=min(c["x0"] for c in word),
+            top=min(c["top"] for c in word),
+            x1=max(c["x1"] for c in word),
+            bottom=max(c["bottom"] for c in word),
+            size=word[0]["size"],
+        )
+        for word in words
     ]
 
 
@@ -197,14 +262,17 @@ def process_page(
 
     plumber_page = plumber.pages[index]
     plumber_page = plumber_page.dedupe_chars()
+    plumber_page, turned, turned_areas = split_rotated(plumber_page)
     words = pdf_words(plumber_page)
     text = "\n".join(text_of(line) for line in group_lines(words))
+    if turned:
+        text = f"{text}\n{text_of(turned)}"
     rotated = page.get_rotation() != 0
     size = (plumber_page.width, plumber_page.height)
 
     if has_usable_text(text) and not rotated:
-        regions = pdf_regions(plumber_page)
-        words_json = positions(words, *size)
+        regions = pdf_regions(plumber_page) + turned_areas
+        words_json = positions(words + turned, *size)
     else:
         image = render(page, OCR_DPI)
         scale = image.width / width

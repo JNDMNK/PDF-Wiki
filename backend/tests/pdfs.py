@@ -144,3 +144,35 @@ def search_pdf() -> bytes:
         pdf.showPage()
 
     return _finish(draw)
+
+
+def watermark_pdf(sideways: bool = False) -> bytes:
+    """Verzeichnisseite mit senkrechtem Download-Vermerk am Rand, wie bei gekauften Normen."""
+
+    def draw(pdf):
+        pdf.setFont("Helvetica-Oblique", 8)
+        pdf.saveState()
+        pdf.translate(30, 100)
+        pdf.rotate(90)
+        pdf.drawString(0, 0, "Muster-Download-Vermerk Beispiel GmbH Kundennummer 0000000")
+        pdf.restoreState()
+        _lines(pdf, 70, HEIGHT - 60, ["Inhalt"], size=14)
+        entries = ["12.2.1  Allgemeines", "12.2.2  Anzeige", "12.2.5  Feuerwehr-Bedienfeld"]
+        for index, title in enumerate(entries):
+            y = HEIGHT - 90 - index * 18
+            pdf.setFont("Helvetica", 11)
+            pdf.drawString(120, y, title)
+            end = 120 + pdf.stringWidth(title, "Helvetica", 11)
+            pdf.drawString(end, y, "." * int((505 - end) / pdf.stringWidth(".", "Helvetica", 11)))
+            pdf.drawString(515, y, str(33 + index))
+        pdf.drawString(515, 40, "3")
+        if sideways:
+            pdf.saveState()
+            pdf.translate(300, 150)
+            pdf.rotate(90)
+            pdf.setFont("Helvetica", 11)
+            pdf.drawString(0, 0, "Querformat Messwerte Schleifenimpedanz")
+            pdf.restoreState()
+        pdf.showPage()
+
+    return _finish(draw)
