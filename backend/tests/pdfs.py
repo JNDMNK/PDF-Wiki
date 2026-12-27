@@ -144,3 +144,16 @@ def search_pdf() -> bytes:
         pdf.showPage()
 
     return _finish(draw)
+
+
+def edition_pdf(pages: list[list[str]], circle_on: int | None = None) -> bytes:
+    """Zum Vergleichen: je Seite ein paar Zeilen, wahlweise mit einer Zeichnung."""
+
+    def draw(pdf):
+        for number, lines in enumerate(pages, 1):
+            _lines(pdf, 60, HEIGHT - 60, lines)
+            if number == circle_on:
+                pdf.circle(200, 300, 60)
+            pdf.showPage()
+
+    return _finish(draw)

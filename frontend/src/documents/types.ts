@@ -37,6 +37,8 @@ export type Version = {
   pages_done: number;
   created_at: number;
   uploaded_by: string;
+  /** Neue Ausgabe, die noch nicht ersetzt hat. */
+  pending: boolean;
 };
 
 export type ArticleRef = { id: number; title: string };

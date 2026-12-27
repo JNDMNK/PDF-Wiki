@@ -87,3 +87,16 @@
   dem Gerät zwischengespeichert werden.
 - `/manifest.webmanifest` und die Symbole sind ohne Anmeldung abrufbar. Sie enthalten nur den Namen.
 
+## PDF-Vergleich (1.1.0)
+
+- Eine neue Ausgabe wartet auf Prüfung und wird erst durch „Ersetzen“ zur aktuellen. Es wartet höchstens eine.
+- Verglichen wird Wort für Wort, erst zeilenweise, damit auch große Normen schnell sind
+  (300 Seiten: gut 2 Sekunden).
+- Die Änderungen werden auf den Originalseiten markiert, nicht als Text ausgegeben: so erscheint nie ein
+  falsch zusammengesetzter Tabellenwert.
+- Seiten mit gleichem Text werden zusätzlich als Bild verglichen, damit geänderte Zeichnungen auffallen.
+  Sehr kleine Änderungen und Zeichnungen auf Seiten mit Textänderung werden nicht gesondert gemeldet.
+- Notizen werden kopiert, die Originale bleiben bei der alten Ausgabe. Ohne markierten Text nur,
+  wenn eine Seite mit gleichem Wortlaut vorhanden ist.
+- Nur ungeprüfte Ausgaben lassen sich verwerfen. Geprüfte bleiben als Verlauf.
+
