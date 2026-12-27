@@ -126,78 +126,80 @@ function Loaded({ id }: { id: number }) {
         <a className="button" href={`${files}/file?download=true`}>Herunterladen</a>
       </div>
 
-      {editor && !document.deleted_at && (
-        <Edit document={document} version={version} run={run}
-          onTrash={async () => {
-            await api(`/api/documents/${id}`, "DELETE");
-            navigate("/bibliothek");
-          }} />
-      )}
-
-      {document.versions.length > 1 && (
-        <details className="card">
-          <summary>Ausgaben ({document.versions.length})</summary>
-          <ul className="list">
-            {document.versions.map((v) => (
-              <li key={v.id}>
-                <div>
-                  <strong>
-                    {v.issue_date ? `Ausgabe ${v.issue_date}` : v.filename}
-                    {v.id === document.version_id ? " (aktuell)" : " (ersetzt)"}
-                  </strong>
-                  <small className="muted">
-                    Hochgeladen {formatDate(v.created_at)} von {v.uploaded_by}
-                  </small>
-                </div>
-                {v.id !== version.id && (
-                  <button type="button" className="button" onClick={() => {
-                    setPage(1);
-                    set({ ausgabe: String(v.id), seite: "1" });
-                  }}>Ansehen</button>
-                )}
-                {editor && v.id !== document.version_id && (
-                  <button type="button" className="button" onClick={() => run(() =>
-                    api(`/api/documents/${id}`, "PATCH", { current_version_id: v.id }))}>
-                    Als aktuell setzen
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      {!!document.backlinks.length && (
-        <details className="card">
-          <summary>Verlinkt von ({document.backlinks.length})</summary>
-          <ul>
-            {document.backlinks.map((article) => (
-              <li key={article.id}>
-                <Link to={`/beitrag/${article.id}`}>{article.title}</Link>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      <details className="card" id="notizen" open={notesOpen}
-        onToggle={(event) => setNotesOpen(event.currentTarget.open)}>
-        <summary>Notizen ({versionNotes.length})</summary>
-        {notes.error && <p className="error" role="alert">{notes.error}</p>}
-        {versionNotes.length === 0 && (
-          <p className="muted">
-            Noch keine Notizen. In der Leseansicht kannst du Text markieren.
-          </p>
+      <div className="folds">
+        {editor && !document.deleted_at && (
+          <Edit document={document} version={version} run={run}
+            onTrash={async () => {
+              await api(`/api/documents/${id}`, "DELETE");
+              navigate("/bibliothek");
+            }} />
         )}
-        {versionNotes.map((note) => (
-          <NoteCard key={note.id} note={note} onEdit={setDraft} onDeleted={notes.reload}
-            onShow={() => show(view, note.page)} />
-        ))}
-        <button type="button" className="button"
-          onClick={() => setDraft({ page, quote: "", prefix: "", suffix: "" })}>
-          Notiz zu Seite {page}
-        </button>
-      </details>
+
+        {document.versions.length > 1 && (
+          <details className="card">
+            <summary>Ausgaben ({document.versions.length})</summary>
+            <ul className="list">
+              {document.versions.map((v) => (
+                <li key={v.id}>
+                  <div>
+                    <strong>
+                      {v.issue_date ? `Ausgabe ${v.issue_date}` : v.filename}
+                      {v.id === document.version_id ? " (aktuell)" : " (ersetzt)"}
+                    </strong>
+                    <small className="muted">
+                      Hochgeladen {formatDate(v.created_at)} von {v.uploaded_by}
+                    </small>
+                  </div>
+                  {v.id !== version.id && (
+                    <button type="button" className="button" onClick={() => {
+                      setPage(1);
+                      set({ ausgabe: String(v.id), seite: "1" });
+                    }}>Ansehen</button>
+                  )}
+                  {editor && v.id !== document.version_id && (
+                    <button type="button" className="button" onClick={() => run(() =>
+                      api(`/api/documents/${id}`, "PATCH", { current_version_id: v.id }))}>
+                      Als aktuell setzen
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+
+        {!!document.backlinks.length && (
+          <details className="card">
+            <summary>Verlinkt von ({document.backlinks.length})</summary>
+            <ul>
+              {document.backlinks.map((article) => (
+                <li key={article.id}>
+                  <Link to={`/beitrag/${article.id}`}>{article.title}</Link>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+
+        <details className="card" id="notizen" open={notesOpen}
+          onToggle={(event) => setNotesOpen(event.currentTarget.open)}>
+          <summary>Notizen ({versionNotes.length})</summary>
+          {notes.error && <p className="error" role="alert">{notes.error}</p>}
+          {versionNotes.length === 0 && (
+            <p className="muted">
+              Noch keine Notizen. In der Leseansicht kannst du Text markieren.
+            </p>
+          )}
+          {versionNotes.map((note) => (
+            <NoteCard key={note.id} note={note} onEdit={setDraft} onDeleted={notes.reload}
+              onShow={() => show(view, note.page)} />
+          ))}
+          <button type="button" className="button"
+            onClick={() => setDraft({ page, quote: "", prefix: "", suffix: "" })}>
+            Notiz zu Seite {page}
+          </button>
+        </details>
+      </div>
 
       {version.status !== "done" && (
         <p className="card" role="status">

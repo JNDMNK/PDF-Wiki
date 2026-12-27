@@ -7,11 +7,14 @@ NUMBER = re.compile(
     r"(?:\s+(?:EN|IEC|ISO|VDE|Vorschrift|Regel|Information|AR-N|SPEC))*"
     r"\s*\d{2,6}(?:[-–/.]\d{1,5})*(?:-\d{1,3})*)"
 )
-DATE = re.compile(r"\b((?:19|20)\d{2}-(?:0[1-9]|1[0-2]))\b")
+# Ein Datum direkt nach ":" gehört zu einem Verweis, z. B. "DIN 14675-1:2018-04".
+DATE = re.compile(r"(?<![:\d])\b((?:19|20)\d{2}-(?:0[1-9]|1[0-2]))\b")
 GERMAN_DATE = re.compile(
     r"\b(Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)"
     r"\s+((?:19|20)\d{2})\b"
 )
+# Nach "Ersatz für" steht die abgelöste Ausgabe, nicht die eigene.
+REPLACES = re.compile(r"(?i)\bersatz\s+(?:für|von)\b")
 MONTHS = (
     "Januar Februar März April Mai Juni Juli August September Oktober November Dezember".split()
 )
@@ -26,12 +29,20 @@ def document_number(text: str, filename: str) -> str:
 
 
 def issue_date(text: str) -> str:
+    """Das erste Datum der Titelseite, das nicht zu einer anderen Ausgabe gehört."""
     start = text[:3000]
-    match = DATE.search(start)
-    if match:
-        return match.group(1)
-    match = GERMAN_DATE.search(start)
-    if match:
+    found = sorted(
+        [*DATE.finditer(start), *GERMAN_DATE.finditer(start)], key=lambda match: match.start()
+    )
+    replaced = set()
+    for mention in REPLACES.finditer(start):
+        after = (m for m in found if 0 <= m.start() - mention.end() < 80)
+        replaced.add(next(after, None))
+    for match in found:
+        if match in replaced:
+            continue
+        if match.re is DATE:
+            return match.group(1)
         return f"{match.group(2)}-{MONTHS.index(match.group(1)) + 1:02d}"
     return ""
 
