@@ -43,6 +43,49 @@ def has_usable_text(text: str) -> bool:
     return readable / len(visible) > 0.85
 
 
+# Kurze Wörter und Einheiten, die allein stehen dürfen.
+SHORT_WORDS = set(
+    "ab am an da du er es im in ja je ob so um wo zu"
+    " mm cm km kg ms kv kw hz ah wh va ma mv zb ca nr st bl".split()
+)
+
+
+def is_garbled(words: list[Word]) -> bool:
+    """Ist der Text der PDF in Bruchstücke zerrissen ("Be isp ie l")?
+
+    Manche PDFs legen die Buchstaben im Textteil anders ab, als man sie sieht. Erkennbar an
+    vielen ein bis zwei Zeichen langen Stücken mit Kleinbuchstaben, die kein Wort sind.
+    """
+    total = fragments = 0
+    previous = ""
+    for word in words:
+        token = word.text.strip(".,;:!?()[]„“\"'")
+        after_number = previous[-1:].isdigit()
+        previous = token
+        if not token.isalpha():
+            continue
+        total += 1
+        if (
+            len(token) <= 2
+            and not token.isupper()
+            and token.lower() not in SHORT_WORDS
+            and not after_number  # Einheit hinter einer Zahl, z. B. "5 m"
+        ):
+            fragments += 1
+    return fragments >= 8 and fragments >= 0.06 * total
+
+
+def margin_marks(page) -> list[Box]:
+    """Senkrechte Schrift am Rand: wird vor der Texterkennung übermalt."""
+    left, right = page.cropbox[0], page.cropbox[2]
+    edge = MARGIN * (right - left)
+    return [
+        (c["x0"], c["top"], c["x1"], c["bottom"])
+        for c in page.chars
+        if is_vertical(c) and (c["x1"] <= left + edge or c["x0"] >= right - edge)
+    ]
+
+
 def pdf_words(page) -> list[Word]:
     words = page.extract_words(extra_attrs=["size", "fontname"], keep_blank_chars=False)
     return [
@@ -307,6 +350,7 @@ def process_page(
 
     plumber_page = plumber.pages[index]
     plumber_page = plumber_page.dedupe_chars()
+    marks = margin_marks(plumber_page)
     plumber_page, turned, turned_areas = split_rotated(plumber_page)
     origin = plumber_page.cropbox[:2]
     words = visible_words(pdf_words(plumber_page), origin, width, height)
@@ -317,12 +361,17 @@ def process_page(
     rotated = page.get_rotation() != 0
     size = (width, height)
 
-    if has_usable_text(text) and not rotated:
+    garbled = not rotated and is_garbled(words)
+    if has_usable_text(text) and not rotated and not garbled:
         regions = visible_boxes(pdf_regions(plumber_page) + turned_areas, origin, width, height)
         words_json = positions(words + turned, *size)
     else:
         image = render(page, OCR_DPI)
         scale = image.width / width
+        if garbled:
+            draw = ImageDraw.Draw(image)
+            for box in visible_boxes(marks, origin, width, height):
+                draw.rectangle([v * scale for v in box], fill="white")
         found = ocr_words(image, scale)
         if not found and text:
             found_text = text
@@ -332,11 +381,13 @@ def process_page(
         confidence = sum(w.conf for w in found) / len(found) if found else 0
         unsure = bool(found) and confidence < 80
         words, text = found, found_text
-        if not found or confidence < 50:
+        if not found or confidence < 50 or (garbled and is_garbled(found)):
             # Zu unsicher: die ganze Seite als Bild, der Text dient nur der Suche.
             words, regions, unsure = [], [(0, 0, width, height)], bool(found) or unsure
         else:
             regions = ocr_graphics(image, found, scale)
+            if garbled:  # Tabellen und Fotos kennt die PDF selbst, die bleiben Bild.
+                regions += visible_boxes(pdf_regions(plumber_page), origin, width, height)
         words_json = positions(found, width, height)
 
     blocks = build_blocks(words, regions, size[0])
