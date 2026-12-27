@@ -61,7 +61,7 @@ def run(settings: Settings, version_id: int) -> None:
         thumbnail.thumbnail((360, 510))
         thumbnail.save(target / "thumb.webp", "WEBP", quality=80)
 
-        first_text, first_blocks = "", []
+        first_text = ""
         with pdfplumber.open(path) as plumber:
             for index in range(count):
                 try:
@@ -75,7 +75,7 @@ def run(settings: Settings, version_id: int) -> None:
                     page = extract.picture_page(document, index, target)
                 plumber.pages[index].close()  # Zwischenspeicher freigeben
                 if index == 0:
-                    first_text, first_blocks = page["text"], page["blocks"]
+                    first_text = page["text"]
                 with db.transaction(connection):
                     connection.execute(
                         "INSERT INTO pages (version_id, number, width, height, text, source,"
@@ -107,12 +107,10 @@ def run(settings: Settings, version_id: int) -> None:
                 " issue_date = CASE WHEN issue_date = '' THEN ? ELSE issue_date END WHERE id = ?",
                 (metadata.issue_date(first_text), version_id),
             )
+            # Der Titel ist der Dateiname und wird hier nie geändert.
             connection.execute(
-                "UPDATE documents SET title = ?, number = ? WHERE id = ? AND auto_title = 1",
+                "UPDATE documents SET number = ? WHERE id = ? AND auto_title = 1",
                 (
-                    metadata.title(
-                        document.get_metadata_value("Title"), first_blocks, version["filename"]
-                    ),
                     metadata.document_number(first_text, version["filename"]),
                     version["document_id"],
                 ),

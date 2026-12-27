@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 
 from . import backups, db, project
+from . import search as search_index
 from .config import Settings
 from .routes import account, admin, articles, auth, documents, notes, search, system
 from .security import RateLimiter
@@ -34,6 +35,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         backups.apply_pending(settings)
         db.migrate(settings.database_path, settings.backup_dir)
+        search_index.index_all_documents(settings.database_path)
         auth.prepare_setup(settings)
         app.state.worker.start()
         scheduler = backups.Scheduler(settings)

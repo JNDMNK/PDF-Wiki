@@ -20,6 +20,7 @@ Die erste vollständige Fassung.
 - Bei beschnittenen Seiten saßen Bildausschnitte und Markierungen der Suche versetzt.
 - Als Ausgabedatum wurde manchmal das der abgelösten Ausgabe vorgeschlagen.
 - Bei manchen PDFs zerfielen Wörter durch falsche Leerzeichen („Be isp ie l“) und die Suche fand sie nicht. Solche Seiten werden jetzt per Texterkennung gelesen.
+- Der Titel eines Dokuments wechselte bei jeder Neuverarbeitung. Er ist jetzt der Name der hochgeladenen Datei ohne „.pdf“; von Hand geänderte Titel bleiben.
 - Eine leere Seite oder eine Seite nur mit Tabelle oder Zeichnung konnte die Verarbeitung des ganzen Dokuments abbrechen. Lässt sich eine Seite nicht auswerten, erscheint sie jetzt als Bild.
 - Die Felder „Bearbeiten“, „Notizen“ und „Inhaltsverzeichnis“ brauchen viel weniger Platz.
 - Vorhandene PDFs werden nach dem Update einmal von selbst neu verarbeitet.

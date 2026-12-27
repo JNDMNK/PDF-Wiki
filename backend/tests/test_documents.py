@@ -35,7 +35,7 @@ def test_text_pdf_becomes_a_readable_page(app, admin):
     document, base, pages = read(admin.client, done.json()["document_id"])
     assert document["status"] == "done", document["error"]
     assert document["number"] == "VDE 0100-410"
-    assert document["title"] == "VDE 0100-410 Testnorm"
+    assert document["title"] == "norm"  # Name der hochgeladenen Datei
     assert document["versions"][0]["issue_date"] == "2018-10"
     assert [p["source"] for p in pages] == ["pdf", "pdf"]
 

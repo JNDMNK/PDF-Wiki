@@ -1,6 +1,6 @@
 import pytest
 
-from app.processing.metadata import issue_date
+from app.processing.metadata import issue_date, title_from_filename
 
 
 @pytest.mark.parametrize(
@@ -15,3 +15,7 @@ from app.processing.metadata import issue_date
 )
 def test_issue_date_is_the_one_of_this_edition(text, expected):
     assert issue_date(text) == expected
+
+
+def test_title_is_the_file_name_without_ending():
+    assert title_from_filename("DIN_14675-1  2020.PDF") == "DIN_14675-1  2020"
