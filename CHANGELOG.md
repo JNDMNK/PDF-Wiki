@@ -11,6 +11,7 @@
 ### Geändert
 
 - Eine neue Ausgabe ersetzt nicht mehr sofort. Bis zur Prüfung sehen Leser und Suche die bisherige.
+- Unraid-Vorlage und docker-compose.yml nutzen die neueste veröffentlichte Version (`:latest`) statt des Test-Stands.
 
 ## 1.0.0
 

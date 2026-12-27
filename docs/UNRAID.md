@@ -38,11 +38,18 @@ Siehe [Sicherung und Wiederherstellung](SICHERUNG.md).
 
 Auf das Container-Symbol klicken → **Logs**, und mir den Text schicken.
 
-## Test-Stand oder fertige Version
+## Fertige Version oder Test-Stand
 
-Die Vorlage nutzt zurzeit `ghcr.io/jndmnk/pdf-wiki:edge`, also den neuesten Test-Stand. Nach
-einer Veröffentlichung kannst du beim Container unter **Edit** bei **Repository** das Ende in
-`:latest` ändern, dann bekommst du nur fertige Versionen.
+Die Vorlage nutzt `ghcr.io/jndmnk/pdf-wiki:latest`, also immer die neueste veröffentlichte Version.
+Ein schon angelegter Container stellt sich nicht von selbst um: beim Container auf **Edit**, bei
+**Repository** das Ende ändern, dann **Apply**.
+
+- `:latest`: nur fertige Versionen (für den Alltag).
+- `:edge`: der neueste Test-Stand, noch nicht veröffentlicht.
+
+Von `:edge` zurück auf eine ältere fertige Version geht nicht, wenn sich die Datenbank inzwischen
+geändert hat. Die App startet dann nicht und sagt das im Log. Wechsle deshalb erst auf `:latest`,
+wenn der getestete Stand veröffentlicht ist.
 
 ## Neue Version holen
 
