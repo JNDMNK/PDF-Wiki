@@ -238,3 +238,20 @@ def numbered_pdf(descent: int = -200, media: str = "0 0 595 842", crop: str = ""
     out += b"".join(f"{offset:010d} 00000 n \n".encode() for offset in offsets)
     trailer = f"<< /Size {len(objects) + 1} /Root 1 0 R >>"
     return out + f"trailer\n{trailer}\nstartxref\n{xref}\n%%EOF".encode()
+
+
+def pages_without_free_text_pdf() -> bytes:
+    """Eine leere Seite, eine nur mit Tabelle und eine mit normalem Text."""
+
+    def draw(pdf):
+        pdf.showPage()
+        rows = [["Stromkreis", "Nennstrom", "Querschnitt"], ["Herd", "16 A", "2,5 mm2"]]
+        for index, row in enumerate(rows):
+            for column, cell in enumerate(row):
+                pdf.rect(60 + column * 150, 700 - index * 24, 150, 24)
+                pdf.drawString(66 + column * 150, 708 - index * 24, cell)
+        pdf.showPage()
+        _lines(pdf, 60, HEIGHT - 60, ["Ein ganz normaler Absatz mit genug Text zum Lesen."])
+        pdf.showPage()
+
+    return _finish(draw)

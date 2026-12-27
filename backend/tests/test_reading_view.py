@@ -6,6 +6,7 @@ import pypdfium2 as pdfium
 import pytest
 from test_documents import process, read, upload
 
+from app.processing import __main__ as processing
 from app.processing import extract
 
 
@@ -84,3 +85,32 @@ def test_word_positions_match_the_rendered_page(tmp_path, options):
         found = cell.getbbox()
         # Die Schrift muss die Mitte des Wortfelds treffen, nicht nur seinen Rand.
         assert found and found[1] < 0.6 * cell.height and found[3] > 0.4 * cell.height, text
+
+
+def test_pages_without_free_text_do_not_stop_processing(app, admin):
+    data = pdfs.pages_without_free_text_pdf()
+    document_id = upload(admin.client, data).json()["document_id"]
+    process(app)
+    document, _, pages = read(admin.client, document_id)
+    assert document["status"] == "done", document["error"]
+    assert [b["type"] for b in pages[0]["blocks"]] == ["image"]
+    assert [b["type"] for b in pages[1]["blocks"]] == ["image"]
+    assert pages[2]["blocks"][0]["type"] == "paragraph"
+
+
+def test_a_broken_page_appears_as_picture(app, admin, monkeypatch):
+    original = extract.build_blocks
+
+    def broken(words, regions, width):
+        if any(w.text == "Absatz" for w in words):
+            raise ValueError("Testfehler")
+        return original(words, regions, width)
+
+    monkeypatch.setattr(extract, "build_blocks", broken)
+    document_id = upload(admin.client, pdfs.pages_without_free_text_pdf()).json()["document_id"]
+    version_id = admin.client.get(f"/api/documents/{document_id}").json()["version_id"]
+    processing.run(app.state.worker.settings, version_id)  # im Testprozess, nicht im eigenen
+    document, _, pages = read(admin.client, document_id)
+    assert document["status"] == "done", document["error"]
+    assert [b["type"] for b in pages[2]["blocks"]] == ["image"]
+    assert admin.client.get("/api/search?q=Absatz").json()["total"] == 1
