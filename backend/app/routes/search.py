@@ -1,6 +1,6 @@
 """Suche."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 
@@ -18,5 +18,6 @@ def run_search(
     tag: Annotated[list[int], Query()] = [],  # noqa: B006
     old: bool = False,
     offset: int = Query(0, ge=0),
+    kind: Literal["", "pdf", "article", "note"] = "",
 ):
-    return search.search(connection, q, tag, old, offset)
+    return search.search(connection, q, tag, old, offset, user["id"], kind)

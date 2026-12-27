@@ -209,3 +209,59 @@ mark.current-hit { background: #f2a62b; color: #000; outline: 2px solid #b36b00;
 .hitbar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; font-size: 0.9rem; }
 @media (min-width: 700px) { .hitbar { bottom: 1rem; left: auto; max-width: 30rem; } }
+
+/* Notizen */
+.noted { background: light-dark(#d6ecd2, #24462a); border-bottom: 2px solid #3f8f4a; }
+.note {
+  margin: 0.5rem 0; padding: 0.5rem 0.75rem; font-size: 0.9rem; background: var(--surface);
+  border: 1px solid var(--border); border-left: 4px solid #3f8f4a; border-radius: 8px;
+}
+.note p { margin: 0.25rem 0; font-size: 0.95rem; white-space: pre-wrap; }
+.page .note p { font-size: 0.95rem; }
+.quote {
+  display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+  margin: 0.25rem 0; padding-left: 0.6rem; border-left: 2px solid var(--border);
+  color: var(--muted); font-size: 0.85rem;
+}
+.page { position: relative; }
+/* Am breiten Bildschirm stehen die Notizen neben dem Text. */
+@media (min-width: 1380px) {
+  .pagenotes { position: absolute; left: calc(100% + 1.5rem); top: 0.5rem; width: 15rem; }
+}
+.selection-note {
+  position: fixed; z-index: 4; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  bottom: calc(5rem + env(safe-area-inset-bottom)); box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
+}
+.sheet-dialog {
+  position: fixed; z-index: 5; inset: auto 0 0 0; max-height: 85dvh; overflow-y: auto;
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom)); background: var(--surface);
+  border-top: 1px solid var(--border); border-radius: 16px 16px 0 0;
+  box-shadow: 0 -8px 32px rgb(0 0 0 / 0.35);
+}
+@media (min-width: 700px) {
+  .sheet-dialog {
+    inset: auto 1rem 1rem auto; width: 26rem; border: 1px solid var(--border);
+    border-radius: 16px;
+  }
+}
+.sheet .note-box { background: rgb(63 143 74 / 0.3); }
+.sheet-notes { position: absolute; z-index: 1; top: 0.25rem; right: 0.25rem; color: #000;
+  background: #d6ecd2; }
+
+/* Beiträge */
+.tree { padding-left: 0; list-style: none; }
+.tree .tree { padding-left: 1.25rem; }
+.tree a { display: inline-flex; align-items: center; min-height: 44px; margin-right: 0.5rem; }
+.picklist { max-height: 35dvh; margin: 0; overflow-y: auto; }
+.picklist li { padding: 0; }
+.picklist .link { text-align: left; }
+.editor-tools { gap: 0.4rem; margin: 0.75rem 0 0.5rem; }
+.editor { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 1rem; }
+.article-body img { max-width: 100%; height: auto; }
+.tablewrap { overflow-x: auto; }
+.article-body table { border-collapse: collapse; }
+.article-body th, .article-body td { padding: 0.3rem 0.6rem; border: 1px solid var(--border); }
+.hintbox { margin: 1rem 0; padding: 0.5rem 1rem; background: var(--accent-bg);
+  border-left: 4px solid var(--accent); border-radius: 8px; }
+.hintbox.achtung, .hintbox.wichtig { background: light-dark(#fdf0d0, #4a3a12);
+  border-color: #c98a00; }

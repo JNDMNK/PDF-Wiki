@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, useApi } from "../api";
-import { findSpans, marked, parseQuery } from "../highlight";
+import { annotated, findSpans, parseQuery } from "../highlight";
+import { type Note, NoteCard, type NoteDraft, quoteSpan } from "../notes/notes";
 
 type Block =
   | { type: "paragraph" | "item"; text: string }
@@ -12,7 +13,7 @@ type Page = { number: number; source: "pdf" | "ocr"; unsure: boolean; blocks: Bl
 const CHUNK = 10;
 
 /** Leseansicht: der Inhalt als Webseite, mit den Seitenzahlen des Originals. */
-export function Reader({ base, total, page, jump, onPage, onOriginal, query, current }: {
+export function Reader({ base, total, page, jump, onPage, onOriginal, query, current, notes, onNote, onNotesChanged }: {
   base: string;
   total: number;
   page: number;
@@ -23,6 +24,10 @@ export function Reader({ base, total, page, jump, onPage, onOriginal, query, cur
   query: string;
   /** Die gerade gewählte Fundstelle: Seite, wievielte auf der Seite und ihre Position. */
   current?: { page: number; nth: number; boxes: number[][] };
+  /** Die Notizen zu dieser Ausgabe. */
+  notes: Note[];
+  onNote: (draft: NoteDraft) => void;
+  onNotesChanged: () => void;
 }) {
   const [pages, setPages] = useState<Page[]>([]);
   const [error, setError] = useState("");
@@ -144,16 +149,33 @@ export function Reader({ base, total, page, jump, onPage, onOriginal, query, cur
           load(Math.max(1, first - CHUNK), Math.min(CHUNK, first - 1), "before");
         }}>Frühere Seiten laden</button>
       )}
-      {pages.map((p) => (
+      {pages.map((p) => {
+        const own = notes.filter((note) => note.page === p.number);
+        const spans = (text: string) => own.flatMap((note) => {
+          const span = quoteSpan(text, note);
+          return span ? [span] : [];
+        });
+        return (
         <section key={p.number} id={`seite-${p.number}`} className="page" data-page={p.number}
           aria-label={`Seite ${p.number}`}>
           <header>
             <span>Seite {p.number}</span>
             {p.unsure && <span className="badge warn">Unsichere Texterkennung</span>}
+            <button type="button" className="link"
+              onClick={() => onNote({ page: p.number, quote: "", prefix: "", suffix: "" })}>
+              Notiz zur Seite
+            </button>
             <button type="button" className="link" onClick={() => onOriginal(p.number)}>
               Im Original öffnen
             </button>
           </header>
+          {own.length > 0 && (
+            <aside className="pagenotes" aria-label={`Notizen zu Seite ${p.number}`}>
+              {own.map((note) => (
+                <NoteCard key={note.id} note={note} onEdit={onNote} onDeleted={onNotesChanged} />
+              ))}
+            </aside>
+          )}
           {p.blocks.map((block, index) => {
             if (block.type === "image") {
               // Liegt die Fundstelle in diesem Ausschnitt (Tabelle, Zeichnung)?
@@ -172,17 +194,20 @@ export function Reader({ base, total, page, jump, onPage, onOriginal, query, cur
             if (block.type === "heading") {
               const Heading = (["h2", "h3", "h4"] as const)[block.level - 1] ?? "h4";
               return (
-                <Heading key={index}>{marked(block.text, findSpans(block.text, terms))}</Heading>
+                <Heading key={index} data-block>
+                  {annotated(block.text, findSpans(block.text, terms), spans(block.text))}
+                </Heading>
               );
             }
             return (
-              <p key={index} className={block.type}>
-                {marked(block.text, findSpans(block.text, terms))}
+              <p key={index} className={block.type} data-block>
+                {annotated(block.text, findSpans(block.text, terms), spans(block.text))}
               </p>
             );
           })}
         </section>
-      ))}
+        );
+      })}
       <div ref={sentinel} />
       {last > 0 && last < total && <p className="muted">Lädt weitere Seiten …</p>}
     </>

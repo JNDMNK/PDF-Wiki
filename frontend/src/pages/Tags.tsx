@@ -34,7 +34,9 @@ export function Tags() {
               }} />
             <div>
               <strong>{tag.name}</strong>
-              <small className="muted">{tag.documents} Dokument(e)</small>
+              <small className="muted">
+                {tag.documents} Dokument(e), {tag.articles} Beitrag/Beiträge
+              </small>
             </div>
             <button type="button" className="button" onClick={() => {
               const name = window.prompt("Neuer Name", tag.name)?.trim();

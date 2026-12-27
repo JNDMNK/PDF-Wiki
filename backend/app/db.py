@@ -40,6 +40,18 @@ def transaction(connection: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
     connection.execute("COMMIT")
 
 
+TAG_COLORS = ["#2f6fb2", "#b5562f", "#2f8a57", "#8a4fb0", "#a8791a", "#b03d66", "#1f8a8a"]
+
+
+def ensure_tag(connection: sqlite3.Connection, name: str) -> None:
+    """Legt ein Tag an, falls es noch keines mit diesem Namen gibt."""
+    count = connection.execute("SELECT count(*) FROM tags").fetchone()[0]
+    connection.execute(
+        "INSERT INTO tags (name, color) VALUES (?, ?) ON CONFLICT DO NOTHING",
+        (name, TAG_COLORS[count % len(TAG_COLORS)]),
+    )
+
+
 def load_migrations(directory: Path = MIGRATIONS_DIR) -> list[tuple[int, str]]:
     """Liest Dateien wie 0001_name.sql. Die Nummern müssen lückenlos ab 1 sein."""
     migrations = [

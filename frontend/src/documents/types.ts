@@ -1,4 +1,10 @@
-export type Tag = { id: number; name: string; color: string; documents?: number };
+export type Tag = {
+  id: number;
+  name: string;
+  color: string;
+  documents?: number;
+  articles?: number;
+};
 
 export type Status = "waiting" | "processing" | "done" | "error";
 
@@ -33,7 +39,13 @@ export type Version = {
   uploaded_by: string;
 };
 
-export type Document = Summary & { description: string; versions: Version[] };
+export type ArticleRef = { id: number; title: string };
+
+export type Document = Summary & {
+  description: string;
+  versions: Version[];
+  backlinks: ArticleRef[];
+};
 
 export const base = (documentId: number, versionId: number) =>
   `/api/documents/${documentId}/versions/${versionId}`;

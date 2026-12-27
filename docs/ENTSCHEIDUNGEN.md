@@ -58,3 +58,21 @@
 - **PDF-Bibliotheken:** pypdfium2 und pdfplumber statt PyMuPDF (PyMuPDF steht unter AGPL).
 - **Ausgaben:** Ein Dokument hat eine oder mehrere Ausgaben (je eine unveränderte PDF). Darauf baut
   der Vergleich in 1.1.0 auf.
+
+## Notizen und Beiträge (0.5.0)
+
+- Eine Notiz merkt sich Seite, markierten Text und den Text davor und danach, keine Bildschirmposition.
+  So übersteht sie eine erneute Verarbeitung. Wird die Stelle nicht mehr gefunden, bleibt sie an der Seite.
+- Notizen gehören zu einer Ausgabe. Bei einer neuen Ausgabe bleiben sie bei der alten, weil sich Inhalte
+  geändert haben können. Eine Übernahme gehört zum späteren Vergleich zweier PDFs.
+- Fremde private Notizen sieht niemand, auch kein Admin. Geteilte Notizen ändert nur, wer sie geschrieben
+  hat; löschen darf sie zusätzlich ein Admin.
+- Eine Markierung über mehrere Absätze wird im Text nur im ersten Absatz hervorgehoben.
+- Beiträge werden als Markdown gespeichert. Angezeigt wird mit react-markdown: HTML wird nie ausgeführt,
+  Bilder nur aus dem eigenen Wiki. Der Editor ist ein Textfeld mit Knöpfen und Vorschau statt eines
+  großen Editor-Pakets.
+- Entwurf und veröffentlichter Stand sind getrennt. Leser und Suche sehen nur den veröffentlichten.
+  Verweise („Verlinkt von“) zählen ab dem Veröffentlichen.
+- Bilder sind PNG, JPG, GIF oder WebP bis 10 MB. SVG ist ausgeschlossen, weil es Skripte enthalten kann.
+  Sie liegen unter `/data/assets` und gehören in die Sicherung.
+

@@ -8,13 +8,16 @@ pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 type Pdf = Awaited<ReturnType<typeof pdfjs.getDocument>["promise"]>;
 
 /** Originalansicht: das unveränderte PDF mit Zoom und Seitensprung. */
-export default function Original({ url, page, jump, onPage, hits, current }: {
+export default function Original({ url, page, jump, onPage, hits, current, notes, onNotes }: {
   url: string;
   page: number;
   jump: number;
   onPage: (page: number) => void;
   hits: Hit[];
   current: number;
+  notes: { page: number; boxes: number[][] }[];
+  /** Zu den Notizen dieser Seite springen. */
+  onNotes: (page: number) => void;
 }) {
   const [pdf, setPdf] = useState<Pdf>();
   const [ratio, setRatio] = useState(1.414);
@@ -104,6 +107,8 @@ export default function Original({ url, page, jump, onPage, hits, current }: {
       <div ref={container} className="sheets">
         {pdf && width > 0 && Array.from({ length: pdf.numPages }, (_, index) => (
           <Sheet key={index} pdf={pdf} number={index + 1} width={width * zoom} ratio={ratio}
+            notes={notes.filter((note) => note.page === index + 1)}
+            onNotes={() => onNotes(index + 1)}
             boxes={hits.flatMap((hit, i) => hit.page === index + 1
               ? hit.boxes.map((box) => ({ box, current: i === current })) : [])} />
         ))}
@@ -113,7 +118,9 @@ export default function Original({ url, page, jump, onPage, hits, current }: {
 }
 
 /** Eine Seite. Gezeichnet wird nur, was in der Nähe des Bildschirms ist. */
-function Sheet({ pdf, number, width, ratio, boxes }: {
+function Sheet({ pdf, number, width, ratio, boxes, notes, onNotes }: {
+  notes: { boxes: number[][] }[];
+  onNotes: () => void;
   pdf: Pdf;
   number: number;
   width: number;
@@ -159,8 +166,21 @@ function Sheet({ pdf, number, width, ratio, boxes }: {
 
   return (
     <div ref={holder} className="sheet" data-page={number}
-      style={{ width, height: width * own }} role="img" aria-label={`Seite ${number}`}>
-      {near && <canvas ref={canvas} />}
+      style={{ width, height: width * own }}>
+      {near && <canvas ref={canvas} role="img" aria-label={`Seite ${number}`} />}
+      {notes.length > 0 && (
+        <button type="button" className="button sheet-notes" onClick={onNotes}>
+          ✎ {notes.length} <span className="visually-hidden">Notizen zu Seite {number}</span>
+        </button>
+      )}
+      {notes.flatMap((note, n) => note.boxes.map(([x0, y0, x1, y1], index) => (
+        <span key={`${n}-${index}`} className="box note-box" style={{
+          left: `${x0 * 100}%`,
+          top: `${y0 * 100}%`,
+          width: `${(x1 - x0) * 100}%`,
+          height: `${(y1 - y0) * 100}%`,
+        }} />
+      )))}
       {boxes.map(({ box: [x0, y0, x1, y1], current }, index) => (
         <span key={index} className={current ? "box current-hit" : "box"} style={{
           left: `${x0 * 100}%`,

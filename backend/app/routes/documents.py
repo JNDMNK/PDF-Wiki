@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from .. import accounts, db, search
 from ..processing.metadata import document_number, title_from_filename
 from ..web import Admin, Connection, Editor, SettingsDep, User, client_ip, require_user
+from .articles import backlinks
 
 router = APIRouter(prefix="/api", dependencies=[Depends(require_user)])
 
@@ -47,9 +48,6 @@ class TagChange(BaseModel):
 
 class Merge(BaseModel):
     into: int
-
-
-TAG_COLORS = ["#2f6fb2", "#b5562f", "#2f8a57", "#8a4fb0", "#a8791a", "#b03d66", "#1f8a8a"]
 
 
 def _document(connection, document_id: int, include_deleted: bool = False) -> sqlite3.Row:
@@ -242,6 +240,7 @@ def document(document_id: int, user: User, connection: Connection):
         **summary,
         "description": row["description"],
         "versions": [dict(v) for v in versions],
+        "backlinks": backlinks(connection, "document", document_id),
     }
 
 
@@ -268,11 +267,7 @@ def change_document(document_id: int, body: DocumentChange, user: Editor, connec
         if body.tags is not None:
             connection.execute("DELETE FROM document_tags WHERE document_id = ?", (document_id,))
             for name in {t.strip() for t in body.tags if t.strip()}:
-                count = connection.execute("SELECT count(*) FROM tags").fetchone()[0]
-                connection.execute(
-                    "INSERT INTO tags (name, color) VALUES (?, ?) ON CONFLICT DO NOTHING",
-                    (name, TAG_COLORS[count % len(TAG_COLORS)]),
-                )
+                db.ensure_tag(connection, name)
                 connection.execute(
                     "INSERT OR IGNORE INTO document_tags (document_id, tag_id)"
                     " SELECT ?, id FROM tags WHERE name = ?",
@@ -479,22 +474,33 @@ def image(
 @router.get("/tags")
 def tags(connection: Connection):
     rows = connection.execute(
-        "SELECT t.id, t.name, t.color, count(d.id) AS documents FROM tags t"
-        " LEFT JOIN document_tags dt ON dt.tag_id = t.id"
-        " LEFT JOIN documents d ON d.id = dt.document_id AND d.deleted_at IS NULL"
-        " GROUP BY t.id ORDER BY t.name"
+        "SELECT t.id, t.name, t.color,"
+        " (SELECT count(*) FROM document_tags x JOIN documents d ON d.id = x.document_id"
+        "  WHERE x.tag_id = t.id AND d.deleted_at IS NULL) AS documents,"
+        " (SELECT count(*) FROM article_tags x JOIN articles a ON a.id = x.article_id"
+        "  WHERE x.tag_id = t.id AND a.deleted_at IS NULL) AS articles"
+        " FROM tags t ORDER BY t.name"
     )
     return [dict(row) for row in rows]
 
 
-def _tagged(connection, tag_id: int) -> list[int]:
-    rows = connection.execute("SELECT document_id FROM document_tags WHERE tag_id = ?", (tag_id,))
-    return [row["document_id"] for row in rows]
+def _tagged(connection, tag_id: int) -> dict[str, list[int]]:
+    return {
+        kind: [
+            row[0]
+            for row in connection.execute(
+                f"SELECT {kind}_id FROM {kind}_tags WHERE tag_id = ?", (tag_id,)
+            )
+        ]
+        for kind in ("document", "article")
+    }
 
 
-def _reindex(connection, document_ids: list[int]) -> None:
-    for document_id in document_ids:
+def _reindex(connection, tagged: dict[str, list[int]]) -> None:
+    for document_id in tagged["document"]:
         search.index_document(connection, document_id)
+    for article_id in tagged["article"]:
+        search.index_article(connection, article_id)
 
 
 def _tag(connection, tag_id: int) -> sqlite3.Row:
@@ -531,6 +537,11 @@ def merge_tag(tag_id: int, body: Merge, user: Editor, connection: Connection):
         connection.execute(
             "INSERT OR IGNORE INTO document_tags (document_id, tag_id)"
             " SELECT document_id, ? FROM document_tags WHERE tag_id = ?",
+            (body.into, tag_id),
+        )
+        connection.execute(
+            "INSERT OR IGNORE INTO article_tags (article_id, tag_id)"
+            " SELECT article_id, ? FROM article_tags WHERE tag_id = ?",
             (body.into, tag_id),
         )
         connection.execute("DELETE FROM tags WHERE id = ?", (tag_id,))

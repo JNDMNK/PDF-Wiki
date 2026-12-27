@@ -78,3 +78,23 @@ export function marked(text: string, spans: [number, number][] | number[][]): Re
   parts.push(text.slice(done));
   return parts;
 }
+
+/** Suchtreffer und Stellen mit Notiz gemeinsam hervorheben. */
+export function annotated(
+  text: string,
+  hits: [number, number][],
+  notes: [number, number][],
+): ReactNode {
+  if (!notes.length) return marked(text, hits);
+  const inside = (spans: [number, number][], at: number) =>
+    spans.some(([start, end]) => at >= start && at < end);
+  const cuts = [...new Set([0, text.length, ...hits.flat(), ...notes.flat()])]
+    .sort((a, b) => a - b);
+  return cuts.slice(0, -1).map((start, index) => {
+    const piece = text.slice(start, cuts[index + 1]);
+    const content = inside(hits, start) ? <mark>{piece}</mark> : piece;
+    return inside(notes, start)
+      ? <span key={start} className="noted">{content}</span>
+      : <span key={start}>{content}</span>;
+  });
+}
