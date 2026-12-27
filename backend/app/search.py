@@ -5,6 +5,7 @@ import re
 import sqlite3
 from dataclasses import dataclass
 
+from . import db
 from .processing.layout import join_lines
 from .textfold import fold, fold_map
 
@@ -98,6 +99,13 @@ def index_document(connection, document_id: int) -> None:
         "INSERT INTO search_entries (kind, document_id, text) VALUES ('document', ?, ?)",
         (document_id, text),
     )
+
+
+def index_all_documents(database) -> None:
+    """Beim Start: Titel können sich durch ein Update geändert haben."""
+    with db.connect(database) as connection, db.transaction(connection):
+        for row in connection.execute("SELECT id FROM documents").fetchall():
+            index_document(connection, row["id"])
 
 
 # --- Suchen ---

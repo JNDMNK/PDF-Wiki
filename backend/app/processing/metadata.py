@@ -1,4 +1,4 @@
-"""Vorschläge für Titel, Dokumentnummer und Ausgabedatum. Alles bleibt änderbar."""
+"""Titel aus dem Dateinamen, Vorschläge für Dokumentnummer und Ausgabedatum."""
 
 import re
 
@@ -47,20 +47,6 @@ def issue_date(text: str) -> str:
     return ""
 
 
-def title(pdf_title: str, first_blocks: list[dict], filename: str) -> str:
-    useless = re.compile(
-        r"(?i)^(untitled|unbenannt|microsoft word|dokument\d*)|\.(docx?|indd|pdf)$"
-    )
-    candidate = " ".join((pdf_title or "").split())
-    if len(candidate) >= 4 and not useless.search(candidate):
-        return candidate[:200]
-    headings = [b for b in first_blocks if b["type"] == "heading"]
-    if headings:
-        best = min(headings, key=lambda b: b["level"])
-        return best["text"][:200]
-    return title_from_filename(filename)
-
-
 def title_from_filename(filename: str) -> str:
-    stem = re.sub(r"(?i)\.pdf$", "", filename)
-    return " ".join(stem.replace("_", " ").split())[:200] or "Ohne Titel"
+    """Der Titel ist der Dateiname, nur ohne die Endung."""
+    return re.sub(r"(?i)\.pdf$", "", filename).strip()[:200] or "Ohne Titel"
