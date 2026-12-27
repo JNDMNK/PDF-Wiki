@@ -13,6 +13,10 @@ Die erste vollständige Fassung.
 
 ### Behoben
 
+- Gekaufte Normen mit senkrechtem Download-Vermerk am Rand zerfielen in der Leseansicht in einzelne Buchstaben. Der Vermerk wird jetzt weggelassen (im Original bleibt er).
+- Inhaltsverzeichnisse erschienen als Bildstreifen statt als Text.
+- Quer gesetzte Inhalte mitten auf der Seite erscheinen als Bildausschnitt.
+- Vorhandene PDFs werden nach dem Update einmal von selbst neu verarbeitet.
 - Die Bibliothek und der Editor ließen sich seitlich verschieben.
 
 ### Das musst du beachten

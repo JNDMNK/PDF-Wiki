@@ -87,3 +87,10 @@
   dem Gerät zwischengespeichert werden.
 - `/manifest.webmanifest` und die Symbole sind ohne Anmeldung abrufbar. Sie enthalten nur den Namen.
 
+## Gedrehte Schrift und Verzeichnisse
+
+- Gedrehte Schrift in den äußeren 10 % der Seitenbreite gilt als Randvermerk (z. B. Lizenzhinweis) und
+  fehlt in Leseansicht und Suche. Gedrehte Schrift weiter innen wird zum Bildausschnitt und bleibt suchbar.
+- Eine Zeile mit genau einer Punktreihe und Seitenzahl am Ende ist ein Verzeichniseintrag und darf
+  als Text erscheinen.
+
