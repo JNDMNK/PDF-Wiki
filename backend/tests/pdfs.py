@@ -146,14 +146,14 @@ def search_pdf() -> bytes:
     return _finish(draw)
 
 
-def watermark_pdf(sideways: bool = False) -> bytes:
+def watermark_pdf(sideways: bool = False, tilt: float = 0, diagonal: bool = False) -> bytes:
     """Verzeichnisseite mit senkrechtem Download-Vermerk am Rand, wie bei gekauften Normen."""
 
     def draw(pdf):
         pdf.setFont("Helvetica-Oblique", 8)
         pdf.saveState()
-        pdf.translate(30, 100)
-        pdf.rotate(90)
+        # tilt: manche Programme speichern die Drehung nicht exakt als 90 Grad.
+        pdf.transform(tilt, 1, -1, tilt, 30, 100)
         pdf.drawString(0, 0, "Muster-Download-Vermerk Beispiel GmbH Kundennummer 0000000")
         pdf.restoreState()
         _lines(pdf, 70, HEIGHT - 60, ["Inhalt"], size=14)
@@ -166,6 +166,13 @@ def watermark_pdf(sideways: bool = False) -> bytes:
             pdf.drawString(end, y, "." * int((505 - end) / pdf.stringWidth(".", "Helvetica", 11)))
             pdf.drawString(515, y, str(33 + index))
         pdf.drawString(515, 40, "3")
+        if diagonal:
+            pdf.saveState()
+            pdf.translate(150, 500)
+            pdf.rotate(45)
+            pdf.setFont("Helvetica", 40)
+            pdf.drawString(0, 0, "Probeabzug")
+            pdf.restoreState()
         if sideways:
             pdf.saveState()
             pdf.translate(300, 150)

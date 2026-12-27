@@ -50,6 +50,21 @@ def pdf_words(page) -> list[Word]:
     ]
 
 
+def is_level(char: dict) -> bool:
+    """Waagrechte Schrift, auch kursiv.
+
+    "upright" allein reicht nicht: ist eine senkrechte Schrift nur um Bruchteile anders als
+    exakt 90 Grad gespeichert, gilt sie dort als aufrecht.
+    """
+    a, b = char["matrix"][:2]
+    return char["upright"] and abs(b) <= 0.1 * abs(a)
+
+
+def is_vertical(char: dict) -> bool:
+    a, b = char["matrix"][:2]
+    return not is_level(char) and abs(b) > abs(a)
+
+
 def split_rotated(page) -> tuple:
     """Trennt gedrehte Schrift ab: sie zerfiele sonst in einzelne Buchstaben.
 
@@ -59,13 +74,12 @@ def split_rotated(page) -> tuple:
 
     Liefert die Seite ohne gedrehte Schrift, die Wörter aus der gedrehten und ihre Bereiche.
     """
-    level = page.filter(lambda o: o["object_type"] != "char" or o["upright"])
+    level = page.filter(lambda o: o["object_type"] != "char" or is_level(o))
+    # Schräge Schrift (Wasserzeichen quer über die Seite) fällt aus dem Text, ohne Bildausschnitt.
     turned = [
         c
         for c in page.chars
-        if not c["upright"]
-        and c["x1"] > MARGIN * page.width
-        and c["x0"] < (1 - MARGIN) * page.width
+        if is_vertical(c) and c["x1"] > MARGIN * page.width and c["x0"] < (1 - MARGIN) * page.width
     ]
     if not turned:
         return level, [], []
