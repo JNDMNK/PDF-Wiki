@@ -4,10 +4,12 @@ import csv
 import io
 import re
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import pdfplumber
 import pypdfium2 as pdfium
+from pdfminer.pdffont import PDFFont
 from PIL import Image, ImageDraw
 
 from .layout import Box, Word, build_blocks, group_lines, merge_boxes, text_of
@@ -17,6 +19,13 @@ CROP_DPI = 144
 MAX_PIXELS = 25_000_000
 OCR_TIMEOUT = 180
 MARGIN = 0.1  # Anteil der Seitenbreite, in dem gedrehte Schrift als Randvermerk gilt
+DESCENT = -0.2  # Unterlänge unter der Grundlinie, als Anteil der Schriftgröße
+
+# Viele PDFs geben für eine Schrift eine falsche Unterlänge an (häufig bei Cambria). pdfminer
+# setzt dann jeden Buchstaben bis zu eine Zeile zu tief: Abschnittsnummern landen in der
+# falschen Zeile und Bildausschnitte zeigen die Nachbarzeile. Deshalb zählt für alle
+# Schriften dieselbe Lage zur Grundlinie.
+PDFFont.get_descent = lambda font: DESCENT
 
 
 def render(page: "pdfium.PdfPage", dpi: int) -> Image.Image:
@@ -75,11 +84,14 @@ def split_rotated(page) -> tuple:
     Liefert die Seite ohne gedrehte Schrift, die Wörter aus der gedrehten und ihre Bereiche.
     """
     level = page.filter(lambda o: o["object_type"] != "char" or is_level(o))
+    left, right = page.cropbox[0], page.cropbox[2]
     # Schräge Schrift (Wasserzeichen quer über die Seite) fällt aus dem Text, ohne Bildausschnitt.
     turned = [
         c
         for c in page.chars
-        if is_vertical(c) and c["x1"] > MARGIN * page.width and c["x0"] < (1 - MARGIN) * page.width
+        if is_vertical(c)
+        and c["x1"] > left + MARGIN * (right - left)
+        and c["x0"] < right - MARGIN * (right - left)
     ]
     if not turned:
         return level, [], []
@@ -157,11 +169,30 @@ def pdf_regions(page) -> list[Box]:
                 regions.append(cluster)
     else:
         regions.append((0, 0, page.width, page.height))
-    return [
-        (max(r[0], 0), max(r[1], 0), min(r[2], page.width), min(r[3], page.height))
-        for r in regions
-        if r[2] > r[0] and r[3] > r[1]
+    return regions
+
+
+def visible_words(words: list[Word], origin: tuple, width: float, height: float) -> list[Word]:
+    """Rechnet auf den sichtbaren Ausschnitt (CropBox) um, den auch das Bild der Seite zeigt.
+
+    Wörter außerhalb davon sind auf der Seite nicht zu sehen und fallen weg.
+    """
+    dx, dy = origin
+    shifted = [
+        replace(w, x0=w.x0 - dx, x1=w.x1 - dx, top=w.top - dy, bottom=w.bottom - dy) for w in words
     ]
+    return [
+        w for w in shifted if 0 < (w.x0 + w.x1) / 2 < width and 0 < (w.top + w.bottom) / 2 < height
+    ]
+
+
+def visible_boxes(boxes: list[Box], origin: tuple, width: float, height: float) -> list[Box]:
+    dx, dy = origin
+    clipped = [
+        (max(b[0] - dx, 0), max(b[1] - dy, 0), min(b[2] - dx, width), min(b[3] - dy, height))
+        for b in boxes
+    ]
+    return [b for b in clipped if b[2] > b[0] and b[3] > b[1]]
 
 
 def ocr_words(image: Image.Image, scale: float) -> list[Word]:
@@ -277,15 +308,17 @@ def process_page(
     plumber_page = plumber.pages[index]
     plumber_page = plumber_page.dedupe_chars()
     plumber_page, turned, turned_areas = split_rotated(plumber_page)
-    words = pdf_words(plumber_page)
+    origin = plumber_page.cropbox[:2]
+    words = visible_words(pdf_words(plumber_page), origin, width, height)
+    turned = visible_words(turned, origin, width, height)
     text = "\n".join(text_of(line) for line in group_lines(words))
     if turned:
         text = f"{text}\n{text_of(turned)}"
     rotated = page.get_rotation() != 0
-    size = (plumber_page.width, plumber_page.height)
+    size = (width, height)
 
     if has_usable_text(text) and not rotated:
-        regions = pdf_regions(plumber_page) + turned_areas
+        regions = visible_boxes(pdf_regions(plumber_page) + turned_areas, origin, width, height)
         words_json = positions(words + turned, *size)
     else:
         image = render(page, OCR_DPI)
@@ -295,7 +328,7 @@ def process_page(
             found_text = text
         else:
             found_text = "\n".join(text_of(line) for line in group_lines(found))
-        source, size = "ocr", (width, height)
+        source = "ocr"
         confidence = sum(w.conf for w in found) / len(found) if found else 0
         unsure = bool(found) and confidence < 80
         words, text = found, found_text

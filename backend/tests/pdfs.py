@@ -183,3 +183,58 @@ def watermark_pdf(sideways: bool = False, tilt: float = 0, diagonal: bool = Fals
         pdf.showPage()
 
     return _finish(draw)
+
+
+def numbered_pdf(descent: int = -200, media: str = "0 0 595 842", crop: str = "") -> bytes:
+    """Nummerierte Absätze von Hand geschrieben: Fließtext mit frei wählbarer Unterlänge.
+
+    Die Nummern haben eine eigene Schrift mit richtigen Angaben, wie in manchen Normen.
+    """
+    lines = [
+        (
+            700,
+            "4.2.1",
+            "Die Zustaendigkeit ist vor Beginn festzulegen und schriftlich",
+            "dafuer ist der",
+        ),
+        (674, "", "Betreiber.", ""),
+        (652, "4.2.2", "Werden Leistungen geteilt, sind die Schnittstellen fuer die", ""),
+        (639, "", "Arbeit eindeutig festzulegen.", ""),
+    ]
+    content = []
+    for y, number, text, more in lines:
+        if number:
+            content.append(f"BT /F2 11 Tf 70 {y} Td ({number}) Tj ET")
+        content.append(f"BT /F1 11 Tf {105 if number else 70} {y} Td ({text}) Tj ET")
+        if more:
+            content.append(f"BT /F1 11 Tf 70 {y - 13} Td ({more}) Tj ET")
+    stream = "\n".join(content)
+    widths = " ".join(["500"] * 95)
+
+    def font(name: str, below: int) -> str:
+        return (
+            f"<< /Type /Font /Subtype /Type1 /BaseFont /{name} /FirstChar 32 /LastChar 126 "
+            f"/Widths [{widths}] /FontDescriptor << /Type /FontDescriptor /FontName /{name} "
+            f"/Flags 32 /FontBBox [0 {below} 1000 900] /Ascent 900 /Descent {below} "
+            "/CapHeight 700 /ItalicAngle 0 /StemV 80 >> >>"
+        )
+
+    boxes = f"/MediaBox [{media}]" + (f" /CropBox [{crop}]" if crop else "")
+    objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        f"<< /Type /Page /Parent 2 0 R {boxes} "
+        "/Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>",
+        font("Fliesstext", descent),
+        font("Nummern-Bold", -200),
+        f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream",
+    ]
+    out, offsets = b"%PDF-1.4\n", []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += f"{number} 0 obj\n{body}\nendobj\n".encode()
+    xref = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
+    out += b"".join(f"{offset:010d} 00000 n \n".encode() for offset in offsets)
+    trailer = f"<< /Size {len(objects) + 1} /Root 1 0 R >>"
+    return out + f"trailer\n{trailer}\nstartxref\n{xref}\n%%EOF".encode()

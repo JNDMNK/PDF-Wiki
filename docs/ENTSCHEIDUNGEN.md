@@ -94,3 +94,9 @@
 - Eine Zeile mit genau einer Punktreihe und Seitenzahl am Ende ist ein Verzeichniseintrag und darf
   als Text erscheinen.
 
+
+## Lage der Wörter auf der Seite
+
+- Die Unterlänge aus dem PDF wird nicht verwendet: sie ist oft falsch und verschiebt ganze Zeilen.
+  Für alle Schriften gilt derselbe Wert zur Grundlinie.
+- Alle Positionen beziehen sich auf den sichtbaren Ausschnitt der Seite (CropBox).
