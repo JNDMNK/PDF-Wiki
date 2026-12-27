@@ -1,0 +1,254 @@
+"""Liest eine PDF-Seite: vorhandenen Text oder Texterkennung, dazu Bildausschnitte."""
+
+import csv
+import io
+import re
+import subprocess
+from pathlib import Path
+
+import pdfplumber
+import pypdfium2 as pdfium
+from PIL import Image, ImageDraw
+
+from .layout import Box, Word, build_blocks, group_lines, merge_boxes, text_of
+
+OCR_DPI = 250
+CROP_DPI = 144
+MAX_PIXELS = 25_000_000
+OCR_TIMEOUT = 180
+
+
+def render(page: "pdfium.PdfPage", dpi: int) -> Image.Image:
+    width, height = page.get_size()
+    scale = min(dpi / 72, (MAX_PIXELS / max(width * height, 1)) ** 0.5)
+    return page.render(scale=scale).to_pil().convert("RGB")
+
+
+def has_usable_text(text: str) -> bool:
+    """Reicht der in der PDF enthaltene Text, oder braucht die Seite Texterkennung?"""
+    visible = re.sub(r"\s+", "", text)
+    if len(visible) < 20 or visible.count("(cid:") > 3:
+        return False
+    readable = sum(c.isalnum() or c in ".,;:!?()-–/%„“\"'°+*=<>[]§&" for c in visible)
+    return readable / len(visible) > 0.85
+
+
+def pdf_words(page) -> list[Word]:
+    words = page.extract_words(extra_attrs=["size", "fontname"], keep_blank_chars=False)
+    return [
+        Word(
+            text=w["text"],
+            x0=w["x0"],
+            top=w["top"],
+            x1=w["x1"],
+            bottom=w["bottom"],
+            size=w["size"],
+            bold="bold" in w["fontname"].lower(),
+        )
+        for w in words
+    ]
+
+
+def pdf_regions(page) -> list[Box]:
+    """Tabellen, Fotos und Zeichnungen: bleiben immer Bild."""
+    regions: list[Box] = []
+    for table in page.find_tables():
+        regions.append(table.bbox)
+    for image in page.images:
+        box = (image["x0"], image["top"], image["x1"], image["bottom"])
+        if (box[2] - box[0]) > 20 and (box[3] - box[1]) > 20:
+            regions.append(box)
+    page_area = page.width * page.height
+    shapes = []
+    for item in [*page.rects, *page.curves, *page.lines]:
+        box = (item["x0"], item["top"], item["x1"], item["bottom"])
+        if (box[2] - box[0]) * (box[3] - box[1]) < 0.7 * page_area:  # kein Seitenrahmen
+            shapes.append(box)
+    if len(shapes) <= 4000:
+        counted = merge_boxes(shapes, margin=6)
+        for cluster in counted:
+            width, height = cluster[2] - cluster[0], cluster[3] - cluster[1]
+            members = sum(
+                1
+                for s in shapes
+                if cluster[0] <= s[0] <= cluster[2] and cluster[1] <= s[1] <= cluster[3]
+            )
+            # Einzelne Linien (Unterstreichung, Trennstrich) sind keine Zeichnung.
+            if width > 30 and height > 15 and (members >= 3 or width * height > 0.02 * page_area):
+                regions.append(cluster)
+    else:
+        regions.append((0, 0, page.width, page.height))
+    return [
+        (max(r[0], 0), max(r[1], 0), min(r[2], page.width), min(r[3], page.height))
+        for r in regions
+        if r[2] > r[0] and r[3] > r[1]
+    ]
+
+
+def ocr_words(image: Image.Image, scale: float) -> list[Word]:
+    """Texterkennung mit Tesseract. Koordinaten in Seiteneinheiten."""
+    buffer = io.BytesIO()
+    image.save(buffer, "PNG")
+    result = subprocess.run(
+        ["tesseract", "stdin", "stdout", "-l", "deu+eng", "--dpi", str(OCR_DPI), "tsv"],
+        input=buffer.getvalue(),
+        capture_output=True,
+        timeout=OCR_TIMEOUT,
+        check=True,
+        env={"OMP_THREAD_LIMIT": "1", "PATH": "/usr/local/bin:/usr/bin:/bin"},
+    )
+    rows = csv.DictReader(
+        io.StringIO(result.stdout.decode("utf-8", "replace")),
+        delimiter="\t",
+        quoting=csv.QUOTE_NONE,
+    )
+    words, line_of = [], []
+    for row in rows:
+        text = (row.get("text") or "").strip()
+        conf = float(row.get("conf") or -1)
+        if not text or conf < 0:
+            continue
+        left, top = int(row["left"]) / scale, int(row["top"]) / scale
+        width, height = int(row["width"]) / scale, int(row["height"]) / scale
+        words.append(Word(text, left, top, left + width, top + height, height, conf=conf))
+        line_of.append((row["block_num"], row["par_num"], row["line_num"]))
+    # Die Worthöhe schwankt je nach Buchstaben: als Schriftgröße zählt die Zeile.
+    heights: dict[tuple, float] = {}
+    for word, key in zip(words, line_of, strict=True):
+        heights[key] = max(heights.get(key, 0), word.size)
+    for word, key in zip(words, line_of, strict=True):
+        word.size = round(heights[key] * 2) / 2
+    return words
+
+
+def ocr_graphics(image: Image.Image, words: list[Word], scale: float) -> list[Box]:
+    """Findet in einem Scan, was kein erkannter Text ist: Zeichnungen, Fotos, Tabellenlinien."""
+    ink = image.convert("L").point(lambda v: 255 if v < 160 else 0)
+    draw = ImageDraw.Draw(ink)
+    for word in words:
+        if word.conf >= 60:
+            pad = 0.15 * (word.bottom - word.top)
+            draw.rectangle(
+                [
+                    (word.x0 - pad) * scale,
+                    (word.top - pad) * scale,
+                    (word.x1 + pad) * scale,
+                    (word.bottom + pad) * scale,
+                ],
+                fill=0,
+            )
+    # Scanränder sind oft schwarz und zählen nicht.
+    margin_x, margin_y = ink.width // 30, ink.height // 30
+    ink = ink.crop((margin_x, margin_y, ink.width - margin_x, ink.height - margin_y))
+    small = ink.resize((200, max(1, round(200 * ink.height / ink.width))), Image.Resampling.BOX)
+    pixels = small.load()
+    cells = []
+    for y in range(small.height):
+        columns = [x for x in range(small.width) if pixels[x, y] > 12]
+        cells.append((columns[0], columns[-1]) if len(columns) >= 2 else None)
+
+    boxes = []
+    start = None
+    for y, cell in enumerate([*cells, None]):
+        if cell and start is None:
+            start = y
+        elif not cell and start is not None:
+            rows = cells[start:y]
+            if len(rows) >= 0.025 * small.height:
+                factor = ink.width / small.width
+                x0 = min(r[0] for r in rows) * factor + margin_x
+                x1 = (max(r[1] for r in rows) + 1) * factor + margin_x
+                boxes.append(
+                    (
+                        x0 / scale,
+                        (start * factor + margin_y) / scale,
+                        x1 / scale,
+                        (y * factor + margin_y) / scale,
+                    )
+                )
+            start = None
+    return boxes
+
+
+def process_page(
+    plumber: "pdfplumber.PDF",
+    document: "pdfium.PdfDocument",
+    index: int,
+    target: Path,
+) -> dict:
+    """Verarbeitet eine Seite und legt die Bildausschnitte in target ab."""
+    page = document[index]
+    width, height = page.get_size()
+    source, unsure, words_json, regions = "pdf", False, None, []
+
+    plumber_page = plumber.pages[index]
+    plumber_page = plumber_page.dedupe_chars()
+    words = pdf_words(plumber_page)
+    text = "\n".join(text_of(line) for line in group_lines(words))
+    rotated = page.get_rotation() != 0
+    size = (plumber_page.width, plumber_page.height)
+
+    if has_usable_text(text) and not rotated:
+        regions = pdf_regions(plumber_page)
+    else:
+        image = render(page, OCR_DPI)
+        scale = image.width / width
+        found = ocr_words(image, scale)
+        if not found and text:
+            found_text = text
+        else:
+            found_text = "\n".join(text_of(line) for line in group_lines(found))
+        source, size = "ocr", (width, height)
+        confidence = sum(w.conf for w in found) / len(found) if found else 0
+        unsure = bool(found) and confidence < 80
+        words, text = found, found_text
+        if not found or confidence < 50:
+            # Zu unsicher: die ganze Seite als Bild, der Text dient nur der Suche.
+            words, regions, unsure = [], [(0, 0, width, height)], bool(found) or unsure
+        else:
+            regions = ocr_graphics(image, found, scale)
+        words_json = [
+            [
+                w.text,
+                round(w.x0 / width, 4),
+                round(w.top / height, 4),
+                round(w.x1 / width, 4),
+                round(w.bottom / height, 4),
+            ]
+            for w in found
+        ]
+
+    blocks = build_blocks(words, regions, size[0])
+    if not blocks:
+        blocks = [{"type": "image", "box": (0, 0, *size)}]
+
+    picture = None
+    images = 0
+    for block in blocks:
+        box = block.pop("box")
+        if block["type"] != "image":
+            continue
+        picture = picture or render(page, CROP_DPI)
+        sx, sy = picture.width / size[0], picture.height / size[1]
+        pad = 4
+        area = (
+            max(0, int((box[0] - pad) * sx)),
+            max(0, int((box[1] - pad) * sy)),
+            min(picture.width, int((box[2] + pad) * sx) + 1),
+            min(picture.height, int((box[3] + pad) * sy) + 1),
+        )
+        images += 1
+        name = f"p{index + 1:05d}-{images:02d}.webp"
+        crop = picture.crop(area)
+        crop.save(target / name, "WEBP", quality=85)
+        block.update(src=name, width=crop.width, height=crop.height)
+
+    return {
+        "width": width,
+        "height": height,
+        "text": text,
+        "source": source,
+        "unsure": unsure,
+        "blocks": blocks,
+        "words": words_json,
+    }

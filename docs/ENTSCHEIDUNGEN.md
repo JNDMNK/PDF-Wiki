@@ -27,6 +27,20 @@
 - **Benutzer** werden gesperrt, nicht gelöscht, damit Protokoll und Inhalte zugeordnet bleiben.
 - **Offen ohne Anmeldung:** nur die Oberfläche selbst, `/api/health` und die Anmelde-Adressen.
 
+## PDFs (0.3.0)
+
+- **Texterkennung direkt mit Tesseract** statt OCRmyPDF: Es wird nur das gebraucht, was die
+  Leseansicht zeigt (Text, Sicherheit, Wortpositionen), nur für Seiten ohne brauchbaren Text, und
+  es wird kein zusätzliches Ghostscript (AGPL) nötig.
+- **Lieber Bild als falscher Text:** Tabellen (auch ohne Linien), Formeln, Zeilen mit Hoch- oder
+  Tiefstellung, Zeichnungen und in Scans jede Zahl mit unter 90 % Sicherheit werden Bildausschnitte.
+  Ganz unsichere Scanseiten erscheinen komplett als Bild.
+- **Verarbeitung in eigenem Prozess** mit Speicher- (`PROCESSING_MEMORY_MB`, 2048) und Zeitgrenze
+  (`PROCESSING_TIMEOUT_MINUTES`, 120), eine Datei nach der anderen.
+- **Ausgaben:** Die zuletzt hochgeladene Datei ist die aktuelle; das lässt sich umstellen.
+- **Hochladen** als einzelner Datenstrom je Datei, damit große Dateien nicht im Speicher landen.
+- **Löschen:** Papierkorb für Bearbeiter, endgültig löschen nur für Admins.
+
 ## Geplant
 
 - **PDF-Bibliotheken:** pypdfium2 und pdfplumber statt PyMuPDF (PyMuPDF steht unter AGPL).

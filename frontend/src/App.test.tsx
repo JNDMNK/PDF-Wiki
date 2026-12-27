@@ -73,6 +73,20 @@ test("Dunkel lässt sich wählen und wieder zurücknehmen", () => {
   expect(document.documentElement.dataset.theme).toBeUndefined();
 });
 
+test("Leser sehen weder Hochladen noch Papierkorb", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json([])));
+  render(
+    <MemoryRouter initialEntries={["/bibliothek"]}>
+      <SessionContext value={{ ...session, user: { username: "eva", role: "reader" } }}>
+        <App />
+      </SessionContext>
+    </MemoryRouter>,
+  );
+  expect(await screen.findByText("Noch keine PDFs.")).toBeTruthy();
+  expect(screen.queryByText("PDFs hochladen")).toBeNull();
+  expect(screen.queryByText("Papierkorb")).toBeNull();
+});
+
 test("Markdown wird nie als HTML ausgeführt", () => {
   render(<Markdown source={"- <img src=x onerror=alert(1)>"} />);
   expect(document.querySelector("img")).toBeNull();

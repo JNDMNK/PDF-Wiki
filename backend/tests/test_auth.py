@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from authenticator import Authenticator
 from conftest import PASSWORD, browser, enroll, login, token_of
@@ -40,8 +42,7 @@ def test_every_other_address_needs_a_login(app, client, admin):
     for path, methods in routes:
         if path in PUBLIC:
             continue
-        url = path.replace("{user_id}", "1").replace("{passkey_id}", "1")
-        url = url.replace("{session_id}", "1").replace("{invite_id}", "1")
+        url = re.sub(r"\{[a-z_]+\}", "1", path)
         for method in methods:
             status = client.request(method, url, json={}).status_code
             assert status == 401, f"{method} {path} liefert {status} ohne Anmeldung"
@@ -53,7 +54,7 @@ def test_admin_area_is_only_for_admins(app, make_user, role):
     for path, methods in api_routes(app):
         if not path.startswith("/api/admin/"):
             continue
-        url = path.replace("{user_id}", "1").replace("{invite_id}", "1")
+        url = re.sub(r"\{[a-z_]+\}", "1", path)
         for method in methods:
             assert user.client.request(method, url, json={}).status_code == 403, path
 

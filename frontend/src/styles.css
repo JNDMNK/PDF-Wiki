@@ -104,3 +104,85 @@ a.button { color: inherit; }
 .list select { width: auto; }
 summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 .codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); padding: 0; list-style: none; }
+
+/* Bibliothek */
+textarea {
+  width: 100%; padding: 0.6rem 0.75rem; font: inherit; color: inherit;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+}
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  white-space: nowrap;
+}
+.drop {
+  display: grid; gap: 0.25rem; padding: 1.25rem; text-align: center; cursor: pointer;
+  border: 2px dashed var(--border); border-radius: 12px; background: var(--surface);
+}
+.drop:focus-within { outline: 3px solid var(--accent); }
+.drop.over { border-color: var(--accent); background: var(--accent-bg); }
+progress { width: 100%; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.chip {
+  display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.1rem 0.7rem;
+  font: inherit; font-size: 0.85rem; color: inherit; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 999px;
+}
+button.chip { min-height: 36px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent-bg); font-weight: 650; }
+.dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; }
+.filter, .toolbar { margin: 0.75rem 0; }
+.toolbar select { width: auto; }
+.nowrap { flex-wrap: nowrap; }
+.badge {
+  display: inline-block; justify-self: start; padding: 0 0.5rem; font-size: 0.8rem;
+  border-radius: 6px; background: var(--accent-bg);
+}
+.warn { background: light-dark(#fdf0d0, #4a3a12); }
+.documents, .tiles { padding: 0; list-style: none; }
+.documents a, .tiles a { display: flex; gap: 0.75rem; color: inherit; text-decoration: none; }
+.documents li { padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
+.documents img, .documents .nothumb { width: 3rem; height: 4.2rem; }
+.documents img, .tiles img, .nothumb { object-fit: cover; object-position: top; background: #fff;
+  border: 1px solid var(--border); border-radius: 4px; flex: none; }
+.nothumb { display: grid; place-items: center; color: #666; font-size: 0.75rem; }
+.info { display: grid; align-content: start; min-width: 0; }
+.tiles { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
+.tiles a { flex-direction: column; }
+.tiles img, .tiles .nothumb { width: 100%; aspect-ratio: 3 / 4; }
+input.color { width: 44px !important; padding: 2px !important; }
+details.card { margin: 0.75rem 0; }
+
+/* Lesen */
+.notice { padding: 0.4rem 0.75rem; border-left: 3px solid var(--accent); font-size: 0.9rem; }
+.notice.warn { border-color: #c98a00; }
+.switch {
+  position: sticky; top: 4rem; z-index: 1; display: flex; flex-wrap: wrap; gap: 0.5rem;
+  align-items: center; padding: 0.5rem 0; background: var(--bg);
+}
+.switch > button {
+  min-height: 44px; padding: 0 1rem; font: inherit; color: inherit; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+}
+.switch > button[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); }
+.switch form { display: flex; gap: 0.4rem; align-items: center; margin-left: auto; }
+.switch input { width: 4.5rem !important; }
+.switch .hint { flex-basis: 100%; color: var(--muted); font-size: 0.75rem; }
+.contents ul { padding: 0; list-style: none; }
+.contents .link { text-align: left; }
+.contents .level-2 { padding-left: 1rem; }
+.contents .level-3 { padding-left: 2rem; }
+.page { scroll-margin-top: 11.5rem; padding-top: 0.5rem; }
+.page header {
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+  border-top: 1px solid var(--border); color: var(--muted); font-size: 0.85rem;
+}
+.page p { font-size: 1.05rem; }
+.page .item { padding-left: 1rem; }
+.crop { display: block; margin: 1rem 0; padding: 0.5rem; background: #fff; border-radius: 8px;
+  border: 1px solid var(--border); }
+.crop img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.zoom { margin-bottom: 0.5rem; }
+.sheets { overflow-x: auto; }
+.sheet { scroll-margin-top: 11.5rem; margin: 0 auto 0.75rem; background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.25); }
+.sheet canvas { display: block; width: 100%; height: 100%; }

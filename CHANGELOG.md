@@ -1,5 +1,18 @@
 # Änderungen
 
+## 0.3.0
+
+### Neu
+
+- PDFs hochladen (auch mehrere), mit Fortschritt, Status, „Erneut versuchen“ und Erkennung doppelter Dateien.
+- Verarbeitung im Hintergrund mit Texterkennung (Deutsch und Englisch) für Seiten ohne Text.
+- Leseansicht mit Inhaltsverzeichnis und Originalansicht mit Zoom; beim Umschalten bleibt die Seite.
+- Tabellen, Formeln, Zeichnungen und unsichere Zahlen erscheinen als Bildausschnitt aus dem Original.
+- Bibliothek mit Liste und Kacheln, Sortierung, Tag-Filter, Papierkorb.
+- Neue Ausgaben eines Dokuments; ältere bleiben lesbar und sind als „ersetzt“ markiert.
+- Tags mit Farbe, umbenennen und zusammenführen.
+- Startseite mit angehefteten, zuletzt geöffneten und neuen Dokumenten.
+
 ## 0.2.0
 
 ### Neu

@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     port: int = Field(3003, ge=1, le=65535)
     max_upload_mb: int = Field(200, ge=1)
     trusted_proxies: str = ""
+    processing_memory_mb: int = Field(2048, ge=256)
+    processing_timeout_minutes: int = Field(120, ge=1)
+    worker_enabled: bool = True
 
     @field_validator("app_url")
     @classmethod
@@ -64,6 +67,14 @@ class Settings(BaseSettings):
     @property
     def database_path(self) -> Path:
         return self.data_dir / "db" / "wiki.sqlite3"
+
+    def file_path(self, sha256: str) -> Path:
+        """Die hochgeladene Originaldatei."""
+        return self.data_dir / "files" / f"{sha256}.pdf"
+
+    def derived_path(self, version_id: int) -> Path:
+        """Vorschaubild und Bildausschnitte: jederzeit aus dem Original neu erzeugbar."""
+        return self.data_dir / "derived" / str(version_id)
 
     @property
     def backup_dir(self) -> Path:
