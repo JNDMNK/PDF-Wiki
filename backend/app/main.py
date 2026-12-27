@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from . import db, project
 from .config import Settings
-from .routes import account, admin, auth, documents
+from .routes import account, admin, auth, documents, search
 from .security import RateLimiter
 from .web import require_user
 from .worker import Worker
@@ -78,7 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         message = " ".join(hints[f] for f in sorted(fields) if f in hints)
         return JSONResponse({"detail": message or "Die Eingabe ist ungültig."}, status_code=422)
 
-    for router in (auth.router, account.router, admin.router, documents.router):
+    for router in (auth.router, account.router, admin.router, documents.router, search.router):
         app.include_router(router)
 
     @app.middleware("http")

@@ -12,7 +12,7 @@ import sys
 import pdfplumber
 import pypdfium2 as pdfium
 
-from .. import db
+from .. import db, search
 from ..config import Settings
 from . import extract, metadata
 
@@ -52,6 +52,7 @@ def run(settings: Settings, version_id: int) -> None:
         shutil.rmtree(target, ignore_errors=True)
         target.mkdir(parents=True)
         connection.execute("DELETE FROM pages WHERE version_id = ?", (version_id,))
+        connection.execute("DELETE FROM search_entries WHERE version_id = ?", (version_id,))
         connection.execute(
             "UPDATE versions SET pages = ?, pages_done = 0 WHERE id = ?", (count, version_id)
         )
@@ -88,6 +89,9 @@ def run(settings: Settings, version_id: int) -> None:
                     connection.execute(
                         "UPDATE versions SET pages_done = ? WHERE id = ?", (index + 1, version_id)
                     )
+                    search.index_page(
+                        connection, version["document_id"], version_id, index + 1, page["text"]
+                    )
 
         with db.transaction(connection):
             connection.execute(
@@ -105,6 +109,7 @@ def run(settings: Settings, version_id: int) -> None:
                     version["document_id"],
                 ),
             )
+            search.index_document(connection, version["document_id"])
 
 
 def fail(settings: Settings, version_id: int, message: str) -> None:

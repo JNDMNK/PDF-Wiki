@@ -3,10 +3,12 @@ import { NavLink, Route, Routes, useLocation } from "react-router";
 import app from "../../app.json";
 import { useSession } from "./auth/session";
 import { Icon, type IconName } from "./components/Icon";
+import { SearchBox } from "./components/SearchBox";
 import { Account } from "./pages/Account";
 import { AuditLog } from "./pages/AuditLog";
 import { DocumentPage } from "./pages/DocumentPage";
 import { Library } from "./pages/Library";
+import { Search } from "./pages/Search";
 import { Placeholder } from "./pages/Placeholder";
 import { Settings } from "./pages/Settings";
 import { Start } from "./pages/Start";
@@ -36,8 +38,7 @@ export function App() {
           <Icon name="menu" />
         </button>
         <span className="brand">{app.title}</span>
-        <input type="search" className="search" disabled aria-label="Suche"
-          placeholder="Suche ab 0.4.0" />
+        <SearchBox />
       </header>
 
       <nav className="nav" aria-label="Hauptmenü">
@@ -53,6 +54,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<Start />} />
           <Route path="/bibliothek" element={<Library />} />
+          <Route path="/suche" element={<Search />} />
           <Route path="/dokument/:id" element={<DocumentPage />} />
           {user.role !== "reader" && (
             <>

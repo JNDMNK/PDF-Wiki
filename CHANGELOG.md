@@ -1,5 +1,19 @@
 # Änderungen
 
+## 0.4.0
+
+### Neu
+
+- Suche über PDF-Texte, Titel, Dokumentnummern, Beschreibungen und Tags, auf jeder Seite oben und mit Strg+K.
+- Findet Wortteile, Umlaute in beiden Schreibweisen, am Zeilenende getrennte Wörter, kurze Begriffe wie FI oder PE, Nummern in verschiedenen Schreibweisen und genaue Wortgruppen.
+- Treffer nach Dokument gruppiert mit Seitenzahl und Ausschnitt; Sprung zur Fundstelle mit Markierung in Lese- und Originalansicht, vor und zurück.
+- Filter nach Tags und ersetzten Ausgaben.
+
+### Geändert
+
+- Bereits hochgeladene PDFs werden nach dem Update einmal neu verarbeitet.
+- Bildausschnitte sind seitlich breiter, damit nichts abgeschnitten wird.
+
 ## 0.3.0
 
 ### Neu

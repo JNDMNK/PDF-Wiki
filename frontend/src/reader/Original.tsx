@@ -1,17 +1,20 @@
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { useEffect, useRef, useState } from "react";
+import type { Hit } from "./HitBar";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 type Pdf = Awaited<ReturnType<typeof pdfjs.getDocument>["promise"]>;
 
 /** Originalansicht: das unveränderte PDF mit Zoom und Seitensprung. */
-export default function Original({ url, page, jump, onPage }: {
+export default function Original({ url, page, jump, onPage, hits, current }: {
   url: string;
   page: number;
   jump: number;
   onPage: (page: number) => void;
+  hits: Hit[];
+  current: number;
 }) {
   const [pdf, setPdf] = useState<Pdf>();
   const [ratio, setRatio] = useState(1.414);
@@ -48,9 +51,13 @@ export default function Original({ url, page, jump, onPage }: {
     return () => observer.disconnect();
   }, []);
 
-  const show = (number: number) =>
-    container.current?.querySelector(`[data-page="${number}"]`)
-      ?.scrollIntoView({ block: "start" });
+  // Auf der Seite der gewählten Fundstelle direkt zu ihr, sonst an den Seitenanfang.
+  const show = (number: number) => {
+    const sheet = container.current?.querySelector(`[data-page="${number}"]`);
+    const mark = hits[current]?.page === number && sheet?.querySelector(".box.current-hit");
+    if (mark) mark.scrollIntoView({ block: "center" });
+    else sheet?.scrollIntoView({ block: "start" });
+  };
 
   useEffect(() => {
     wanted.current = page;
@@ -96,7 +103,9 @@ export default function Original({ url, page, jump, onPage }: {
       {!pdf && !error && <p role="status">PDF wird geladen …</p>}
       <div ref={container} className="sheets">
         {pdf && width > 0 && Array.from({ length: pdf.numPages }, (_, index) => (
-          <Sheet key={index} pdf={pdf} number={index + 1} width={width * zoom} ratio={ratio} />
+          <Sheet key={index} pdf={pdf} number={index + 1} width={width * zoom} ratio={ratio}
+            boxes={hits.flatMap((hit, i) => hit.page === index + 1
+              ? hit.boxes.map((box) => ({ box, current: i === current })) : [])} />
         ))}
       </div>
     </>
@@ -104,11 +113,12 @@ export default function Original({ url, page, jump, onPage }: {
 }
 
 /** Eine Seite. Gezeichnet wird nur, was in der Nähe des Bildschirms ist. */
-function Sheet({ pdf, number, width, ratio }: {
+function Sheet({ pdf, number, width, ratio, boxes }: {
   pdf: Pdf;
   number: number;
   width: number;
   ratio: number;
+  boxes: { box: number[]; current: boolean }[];
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -151,6 +161,14 @@ function Sheet({ pdf, number, width, ratio }: {
     <div ref={holder} className="sheet" data-page={number}
       style={{ width, height: width * own }} role="img" aria-label={`Seite ${number}`}>
       {near && <canvas ref={canvas} />}
+      {boxes.map(({ box: [x0, y0, x1, y1], current }, index) => (
+        <span key={index} className={current ? "box current-hit" : "box"} style={{
+          left: `${x0 * 100}%`,
+          top: `${y0 * 100}%`,
+          width: `${(x1 - x0) * 100}%`,
+          height: `${(y1 - y0) * 100}%`,
+        }} />
+      ))}
     </div>
   );
 }

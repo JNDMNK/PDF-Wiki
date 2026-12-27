@@ -5,6 +5,7 @@ import { App } from "./App";
 import { Gate } from "./auth/Gate";
 import { SessionContext } from "./auth/session";
 import { Markdown } from "./components/Markdown";
+import { findSpans, parseQuery } from "./highlight";
 
 beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ version: "9.9.9", markdown: "" })));
@@ -90,4 +91,11 @@ test("Leser sehen weder Hochladen noch Papierkorb", async () => {
 test("Markdown wird nie als HTML ausgeführt", () => {
   render(<Markdown source={"- <img src=x onerror=alert(1)>"} />);
   expect(document.querySelector("img")).toBeNull();
+});
+
+test("Hervorhebung findet andere Schreibweisen", () => {
+  const spans = findSpans("Die Schutzmaßnahme nach VDE 0100-410", parseQuery("massnahme 0100 410"));
+  expect(spans.map(([a, b]) => "Die Schutzmaßnahme nach VDE 0100-410".slice(a, b))).toEqual(
+    ["maßnahme", "0100-410"]);
+  expect(findSpans("Filter und FI", parseQuery("fi"))).toEqual([[11, 13]]);
 });
