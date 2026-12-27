@@ -2,6 +2,7 @@
 
 import csv
 import io
+import logging
 import re
 import subprocess
 from dataclasses import replace
@@ -13,6 +14,8 @@ from pdfminer.pdffont import PDFFont
 from PIL import Image, ImageDraw
 
 from .layout import Box, Word, build_blocks, group_lines, merge_boxes, text_of
+
+log = logging.getLogger(__name__)
 
 OCR_DPI = 250
 CROP_DPI = 144
@@ -73,6 +76,16 @@ def is_garbled(words: list[Word]) -> bool:
         ):
             fragments += 1
     return fragments >= 8 and fragments >= 0.06 * total
+
+
+def inside(word: Word, boxes: list[Box]) -> bool:
+    x, y = (word.x0 + word.x1) / 2, (word.top + word.bottom) / 2
+    return any(b[0] <= x <= b[2] and b[1] <= y <= b[3] for b in boxes)
+
+
+def is_noise(word: Word) -> bool:
+    """Striche und Punkte, die die Texterkennung in Linien hineinliest."""
+    return word.conf < 30 and not any(c.isalnum() for c in word.text)
 
 
 def margin_marks(page) -> list[Box]:
@@ -263,6 +276,8 @@ def ocr_words(image: Image.Image, scale: float) -> list[Word]:
             continue
         left, top = int(row["left"]) / scale, int(row["top"]) / scale
         width, height = int(row["width"]) / scale, int(row["height"]) / scale
+        if text in ("«", "¢"):  # so liest die Texterkennung oft Aufzählungspunkte
+            text = "•"
         words.append(Word(text, left, top, left + width, top + height, height, conf=conf))
         line_of.append((row["block_num"], row["par_num"], row["line_num"]))
     # Die Worthöhe schwankt je nach Buchstaben: als Schriftgröße zählt die Zeile.
@@ -381,13 +396,19 @@ def process_page(
         confidence = sum(w.conf for w in found) / len(found) if found else 0
         unsure = bool(found) and confidence < 80
         words, text = found, found_text
-        if not found or confidence < 50 or (garbled and is_garbled(found)):
+        if garbled:
+            # Die PDF hat echten Text: Tabellen, Fotos und Zeichnungen kennt sie selbst. Was die
+            # Texterkennung darin liest, sagt nichts darüber, wie gut der Fließtext ist.
+            regions = turned_areas + visible_boxes(pdf_regions(plumber_page), origin, width, height)
+            words = [w for w in found if not inside(w, regions) and not is_noise(w)]
+            confidence = sum(w.conf for w in words) / len(words) if words else 0
+            unsure = bool(words) and confidence < 80
+        if not words or confidence < 50 or (garbled and is_garbled(words)):
             # Zu unsicher: die ganze Seite als Bild, der Text dient nur der Suche.
+            log.info("Seite %s als Bild, Zuversicht %.0f", index + 1, confidence)
             words, regions, unsure = [], [(0, 0, width, height)], bool(found) or unsure
-        else:
+        elif not garbled:
             regions = ocr_graphics(image, found, scale)
-            if garbled:  # Tabellen und Fotos kennt die PDF selbst, die bleiben Bild.
-                regions += visible_boxes(pdf_regions(plumber_page), origin, width, height)
         words_json = positions(found, width, height)
 
     blocks = build_blocks(words, regions, size[0])

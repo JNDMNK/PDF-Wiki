@@ -32,22 +32,33 @@ def test_torn_words_are_recognised(text, expected):
     assert extract.is_garbled(words(text)) is expected
 
 
+def torn_words(found: list[Word]) -> list[Word]:
+    pieces = []
+    for word in found:
+        step = (word.x1 - word.x0) / len(word.text)
+        for index, char in enumerate(word.text):
+            x = word.x0 + index * step
+            pieces.append(Word(char, x, word.top, x + step * 0.5, word.bottom, word.size))
+    return pieces
+
+
 def test_torn_page_is_read_from_the_picture(tmp_path, monkeypatch):
     original = extract.pdf_words
-
-    def torn(page):
-        pieces = []
-        for word in original(page):
-            step = (word.x1 - word.x0) / len(word.text)
-            for index, char in enumerate(word.text):
-                x = word.x0 + index * step
-                pieces.append(Word(char, x, word.top, x + step * 0.5, word.bottom, word.size))
-        return pieces
-
-    monkeypatch.setattr(extract, "pdf_words", torn)
+    monkeypatch.setattr(extract, "pdf_words", lambda page: torn_words(original(page)))
     data = pdfs.text_pdf()
     with pdfplumber.open(io.BytesIO(data)) as plumber:
         page = extract.process_page(plumber, pdfium.PdfDocument(data), 0, tmp_path)
     assert page["source"] == "ocr"
     assert not extract.is_garbled(words(page["text"]))
     assert len(max(page["text"].split(), key=len)) > 8
+
+
+def test_bad_graphics_search_does_not_turn_a_torn_page_into_a_picture(tmp_path, monkeypatch):
+    original = extract.pdf_words
+    monkeypatch.setattr(extract, "pdf_words", lambda page: torn_words(original(page)))
+    monkeypatch.setattr(extract, "ocr_graphics", lambda image, words, scale: [(0, 0, 999, 999)])
+    data = pdfs.text_pdf()
+    with pdfplumber.open(io.BytesIO(data)) as plumber:
+        page = extract.process_page(plumber, pdfium.PdfDocument(data), 0, tmp_path)
+    assert page["source"] == "ocr"
+    assert any(b["type"] == "paragraph" for b in page["blocks"])
