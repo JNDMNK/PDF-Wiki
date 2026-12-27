@@ -13,10 +13,11 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from .. import accounts, db, search
+from .. import accounts, compare, db, search
 from ..processing.metadata import document_number, title_from_filename
 from ..web import Admin, Connection, Editor, SettingsDep, User, client_ip, require_user
 from .articles import backlinks
+from .notes import carry_over
 
 router = APIRouter(prefix="/api", dependencies=[Depends(require_user)])
 
@@ -63,7 +64,7 @@ def _version(connection, document_id: int, version_id: int, user) -> sqlite3.Row
     row = connection.execute(
         "SELECT * FROM versions WHERE id = ? AND document_id = ?", (version_id, document_id)
     ).fetchone()
-    if row is None:
+    if row is None or (row["pending"] and user["role"] == "reader"):
         raise HTTPException(404, "Diese Ausgabe gibt es nicht.")
     return row
 
@@ -73,7 +74,8 @@ def _summaries(connection, user, where: str, parameters: tuple = ()) -> list[dic
         "SELECT d.id, d.title, d.number, d.created_at, d.updated_at, d.deleted_at,"
         " d.current_version_id AS version_id, v.status, v.error, v.pages, v.pages_done,"
         " v.issue_date,"
-        " (SELECT count(*) FROM versions x WHERE x.document_id = d.id) AS version_count,"
+        " (SELECT count(*) FROM versions x WHERE x.document_id = d.id AND x.pending = 0)"
+        " AS version_count,"
         " EXISTS (SELECT 1 FROM pins p WHERE p.document_id = d.id AND p.user_id = ?) AS pinned"
         f" FROM documents d JOIN versions v ON v.id = d.current_version_id WHERE {where}",
         (user["id"], *parameters),
@@ -159,6 +161,7 @@ def _store(request, user, settings, temporary: Path, sha256, size, filename, doc
                 status_code=409,
             )
         now = accounts.now()
+        replacing = document_id is not None
         if document_id is None:
             document_id = connection.execute(
                 "INSERT INTO documents (title, number, created_at, updated_at) VALUES (?, ?, ?, ?)",
@@ -166,15 +169,27 @@ def _store(request, user, settings, temporary: Path, sha256, size, filename, doc
             ).lastrowid
         else:
             _document(connection, document_id)
+            if connection.execute(
+                "SELECT 1 FROM versions WHERE document_id = ? AND pending = 1", (document_id,)
+            ).fetchone():
+                return JSONResponse(
+                    {
+                        "detail": "Es wartet schon eine neue Ausgabe auf Prüfung. Ersetze oder"
+                        " verwirf sie zuerst."
+                    },
+                    status_code=409,
+                )
         version_id = connection.execute(
-            "INSERT INTO versions (document_id, sha256, filename, size, created_at, uploaded_by)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
-            (document_id, sha256, filename, size, now, user["username"]),
+            "INSERT INTO versions (document_id, sha256, filename, size, created_at, uploaded_by,"
+            " pending) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (document_id, sha256, filename, size, now, user["username"], int(replacing)),
         ).lastrowid
-        connection.execute(
-            "UPDATE documents SET current_version_id = ?, updated_at = ? WHERE id = ?",
-            (version_id, now, document_id),
-        )
+        # Eine neue Ausgabe wird erst nach der Prüfung zur aktuellen.
+        if not replacing:
+            connection.execute(
+                "UPDATE documents SET current_version_id = ? WHERE id = ?",
+                (version_id, document_id),
+            )
         search.index_document(connection, document_id)
         target = settings.file_path(sha256)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -228,8 +243,9 @@ def document(document_id: int, user: User, connection: Connection):
     [summary] = _summaries(connection, user, "d.id = ?", (document_id,))
     versions = connection.execute(
         "SELECT id, filename, size, issue_date, status, error, pages, pages_done, created_at,"
-        " uploaded_by FROM versions WHERE document_id = ? ORDER BY id DESC",
-        (document_id,),
+        " uploaded_by, pending FROM versions WHERE document_id = ? AND (pending = 0 OR ?)"
+        " ORDER BY id DESC",
+        (document_id, user["role"] != "reader"),
     )
     connection.execute(
         "INSERT INTO opened (user_id, document_id, at) VALUES (?, ?, ?)"
@@ -239,7 +255,7 @@ def document(document_id: int, user: User, connection: Connection):
     return {
         **summary,
         "description": row["description"],
-        "versions": [dict(v) for v in versions],
+        "versions": [{**dict(v), "pending": bool(v["pending"])} for v in versions],
         "backlinks": backlinks(connection, "document", document_id),
     }
 
@@ -249,7 +265,8 @@ def change_document(document_id: int, body: DocumentChange, user: Editor, connec
     with db.transaction(connection):
         row = _document(connection, document_id)
         if body.current_version_id is not None:
-            _version(connection, document_id, body.current_version_id, user)
+            if _version(connection, document_id, body.current_version_id, user)["pending"]:
+                raise HTTPException(409, "Prüfe die neue Ausgabe zuerst im Vergleich.")
         manual = body.title is not None or body.number is not None
         connection.execute(
             "UPDATE documents SET title = ?, number = ?, description = ?, auto_title = ?,"
@@ -345,6 +362,107 @@ def delete_forever(
 
 
 # --- Ausgaben, Seiten und Dateien ---
+
+
+def _pending(connection, document_id: int, version_id: int, user) -> sqlite3.Row:
+    _document(connection, document_id)
+    row = _version(connection, document_id, version_id, user)
+    if not row["pending"]:
+        raise HTTPException(409, "Diese Ausgabe wartet nicht auf Prüfung.")
+    return row
+
+
+@router.get("/documents/{document_id}/compare")
+def compare_versions(
+    document_id: int,
+    old: int,
+    new: int,
+    user: User,
+    settings: SettingsDep,
+    connection: Connection,
+):
+    versions = [dict(_version(connection, document_id, v, user)) for v in (old, new)]
+    if old == new:
+        raise HTTPException(409, "Wähle zwei verschiedene Ausgaben.")
+    if any(v["status"] != "done" for v in versions):
+        raise HTTPException(409, "Die Verarbeitung ist noch nicht fertig.")
+    cache = settings.derived_path(new) / f"compare-{old}.json"
+    if cache.is_file():
+        return json.loads(cache.read_text(encoding="utf-8"))
+    result = compare.compare(
+        connection, *versions, *(settings.file_path(v["sha256"]) for v in versions)
+    )
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    partial = cache.with_name(f"{uuid.uuid4().hex}.part")
+    partial.write_text(json.dumps(result), encoding="utf-8")
+    partial.replace(cache)
+    return result
+
+
+class Accept(BaseModel):
+    notes: bool = True
+
+
+@router.post("/documents/{document_id}/versions/{version_id}/accept")
+def accept(
+    document_id: int,
+    version_id: int,
+    body: Accept,
+    user: Editor,
+    request: Request,
+    connection: Connection,
+):
+    """Die geprüfte Ausgabe ersetzt die aktuelle. Die alte bleibt lesbar."""
+    with db.transaction(connection):
+        version = _pending(connection, document_id, version_id, user)
+        if version["status"] != "done":
+            raise HTTPException(409, "Die Verarbeitung ist noch nicht fertig.")
+        document = _document(connection, document_id)
+        copied = (
+            carry_over(connection, document["current_version_id"], version_id) if body.notes else 0
+        )
+        connection.execute("UPDATE versions SET pending = 0 WHERE id = ?", (version_id,))
+        connection.execute(
+            "UPDATE documents SET current_version_id = ?, updated_at = ? WHERE id = ?",
+            (version_id, accounts.now(), document_id),
+        )
+        search.index_document(connection, document_id)
+        accounts.audit(
+            connection,
+            user["username"],
+            "PDF ersetzt",
+            document["title"],
+            client_ip(request),
+        )
+    return {"notes": copied}
+
+
+@router.delete("/documents/{document_id}/versions/{version_id}")
+def discard(
+    document_id: int,
+    version_id: int,
+    user: Editor,
+    request: Request,
+    settings: SettingsDep,
+    connection: Connection,
+):
+    """Nur ungeprüfte Ausgaben lassen sich verwerfen. Frühere bleiben als Verlauf erhalten."""
+    with db.transaction(connection):
+        version = _pending(connection, document_id, version_id, user)
+        if version["status"] == "processing":
+            raise HTTPException(409, "Die PDF wird gerade verarbeitet. Bitte warte kurz.")
+        connection.execute("DELETE FROM search_entries WHERE version_id = ?", (version_id,))
+        connection.execute("DELETE FROM versions WHERE id = ?", (version_id,))
+        accounts.audit(
+            connection,
+            user["username"],
+            "Neue Ausgabe verworfen",
+            version["filename"],
+            client_ip(request),
+        )
+    settings.file_path(version["sha256"]).unlink(missing_ok=True)
+    shutil.rmtree(settings.derived_path(version_id), ignore_errors=True)
+    return {"ok": True}
 
 
 @router.patch("/documents/{document_id}/versions/{version_id}")
