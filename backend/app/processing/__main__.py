@@ -109,10 +109,13 @@ def run(settings: Settings, version_id: int) -> None:
             )
             # Der Titel ist der Dateiname und wird hier nie geändert.
             connection.execute(
-                "UPDATE documents SET number = ? WHERE id = ? AND auto_title = 1",
+                "UPDATE documents SET number = ? WHERE id = ? AND auto_title = 1"
+                # Eine ungeprüfte Ausgabe ändert noch nichts am Dokument.
+                " AND current_version_id = ?",
                 (
                     metadata.document_number(first_text, version["filename"]),
                     version["document_id"],
+                    version_id,
                 ),
             )
             search.index_document(connection, version["document_id"])
