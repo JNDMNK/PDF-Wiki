@@ -103,7 +103,7 @@ function Loaded({ id }: { id: number }) {
       <div className="chips">{document.tags.map((tag) => <TagChip key={tag.id} tag={tag} />)}</div>
       {document.description && <p>{document.description}</p>}
       {document.deleted_at && <p className="notice warn">Dieses Dokument liegt im Papierkorb.</p>}
-      {replaced && (
+      {replaced && !version.pending && (
         <p className="notice warn">
           <strong>Ersetzt.</strong> Du siehst eine ältere Ausgabe.{" "}
           <button type="button" className="link"
@@ -116,6 +116,10 @@ function Loaded({ id }: { id: number }) {
         </p>
       )}
       {error && <p className="error" role="alert">{error}</p>}
+
+      {editor && !document.deleted_at && document.versions.filter((v) => v.pending).map((v) => (
+        <Candidate key={v.id} document={document} candidate={v} run={run} />
+      ))}
 
       <div className="row toolbar">
         <button type="button" className="button" aria-pressed={document.pinned}
@@ -135,11 +139,11 @@ function Loaded({ id }: { id: number }) {
             }} />
         )}
 
-        {document.versions.length > 1 && (
+        {document.versions.filter((v) => !v.pending).length > 1 && (
           <details className="card">
-            <summary>Ausgaben ({document.versions.length})</summary>
+            <summary>Ausgaben ({document.versions.filter((v) => !v.pending).length})</summary>
             <ul className="list">
-              {document.versions.map((v) => (
+              {document.versions.filter((v) => !v.pending).map((v) => (
                 <li key={v.id}>
                   <div>
                     <strong>
@@ -155,6 +159,12 @@ function Loaded({ id }: { id: number }) {
                       setPage(1);
                       set({ ausgabe: String(v.id), seite: "1" });
                     }}>Ansehen</button>
+                  )}
+                  {v.id !== document.version_id && (
+                    <Link className="button"
+                      to={`/dokument/${id}/vergleich?alt=${v.id}&neu=${document.version_id}`}>
+                      Unterschiede
+                    </Link>
                   )}
                   {editor && v.id !== document.version_id && (
                     <button type="button" className="button" onClick={() => run(() =>
@@ -284,6 +294,42 @@ function Loaded({ id }: { id: number }) {
   );
 }
 
+function Candidate({ document, candidate, run }: {
+  document: Document;
+  candidate: Version;
+  run: (action: () => Promise<unknown>) => Promise<void>;
+}) {
+  const url = `/api/documents/${document.id}/versions/${candidate.id}`;
+  return (
+    <div className="card candidate" role="status">
+      <strong>Neue Ausgabe wartet auf Prüfung</strong>
+      <span className="muted">{candidate.filename}</span>
+      {candidate.status !== "done" && (
+        <StatusText status={candidate.status} done={candidate.pages_done} pages={candidate.pages}
+          error={candidate.error} />
+      )}
+      <div className="row">
+        {candidate.status === "done" && (
+          <Link className="button primary"
+            to={`/dokument/${document.id}/vergleich?alt=${document.version_id}&neu=${candidate.id}`}>
+            Vergleichen und ersetzen
+          </Link>
+        )}
+        {candidate.status === "error" && (
+          <button type="button" className="button"
+            onClick={() => run(() => api(`${url}/reprocess`, "POST"))}>
+            Erneut versuchen
+          </button>
+        )}
+        <button type="button" className="button" disabled={candidate.status === "processing"}
+          onClick={() => {
+            if (window.confirm("Die neue Datei verwerfen?")) run(() => api(url, "DELETE"));
+          }}>Verwerfen</button>
+      </div>
+    </div>
+  );
+}
+
 function Edit({ document, version, run, onTrash }: {
   document: Document;
   version: Version;
@@ -319,7 +365,10 @@ function Edit({ document, version, run, onTrash }: {
         <TagInput value={tags} onChange={setTags} />
       </Form>
       <h3>Neue Ausgabe</h3>
-      <p>Die neue Datei ersetzt die bisherige. Die alte bleibt unter „Ausgaben“ lesbar.</p>
+      <p>
+        Die neue Datei wird zuerst verarbeitet. Danach vergleichst du beide und entscheidest, ob sie
+        die bisherige ersetzt. Die alte bleibt unter „Ausgaben“ lesbar.
+      </p>
       <Upload documentId={document.id} onUploaded={() => run(async () => undefined)} />
       <div className="row">
         <button type="button" className="button" disabled={busy(version.status)}
