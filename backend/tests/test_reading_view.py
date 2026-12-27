@@ -1,6 +1,12 @@
+import io
+
+import pdfplumber
 import pdfs
+import pypdfium2 as pdfium
 import pytest
 from test_documents import process, read, upload
+
+from app.processing import extract
 
 
 def page_of(app, admin, data: bytes):
@@ -34,3 +40,47 @@ def test_sideways_content_becomes_a_picture_and_stays_searchable(app, admin):
     assert "image" in [b["type"] for b in blocks]
     assert not any("Querformat" in b.get("text", "") for b in blocks)
     assert admin.client.get("/api/search?q=Schleifenimpedanz").json()["total"] == 1
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"descent": -1200},
+        {"descent": 0},
+        {"media": "0 0 700 900", "crop": "50 40 645 882"},
+        {"media": "20 30 615 872"},
+    ],
+)
+def test_section_numbers_stay_with_their_paragraph(app, admin, options):
+    blocks = page_of(app, admin, pdfs.numbered_pdf(**options))
+    assert [b["type"] for b in blocks if b["type"] == "image"] == []
+    texts = [b["text"] for b in blocks]
+    assert len(texts) == 2
+    assert texts[0].startswith("4.2.1 Die Zustaendigkeit")
+    assert texts[0].endswith("dafuer ist der Betreiber.")
+    assert texts[1].startswith("4.2.2 Werden Leistungen")
+    assert texts[1].endswith("die Arbeit eindeutig festzulegen.")
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"descent": -1200},
+        {"media": "0 0 700 900", "crop": "50 40 645 882"},
+        {"media": "20 30 615 872"},
+    ],
+)
+def test_word_positions_match_the_rendered_page(tmp_path, options):
+    """Aus diesen Positionen entstehen Bildausschnitte und Markierungen der Suche."""
+    data = pdfs.numbered_pdf(**options)
+    document = pdfium.PdfDocument(data)
+    with pdfplumber.open(io.BytesIO(data)) as plumber:
+        words = extract.process_page(plumber, document, 0, tmp_path)["words"]
+    ink = document[0].render(scale=4).to_pil().convert("L").point(lambda v: 255 * (v < 128))
+    assert len(words) > 20
+    for text, x0, top, x1, bottom in words:
+        box = (x0 * ink.width, top * ink.height, x1 * ink.width, bottom * ink.height)
+        cell = ink.crop(tuple(round(v) for v in box))
+        found = cell.getbbox()
+        # Die Schrift muss die Mitte des Wortfelds treffen, nicht nur seinen Rand.
+        assert found and found[1] < 0.6 * cell.height and found[3] > 0.4 * cell.height, text
