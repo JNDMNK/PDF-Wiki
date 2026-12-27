@@ -64,7 +64,15 @@ def run(settings: Settings, version_id: int) -> None:
         first_text, first_blocks = "", []
         with pdfplumber.open(path) as plumber:
             for index in range(count):
-                page = extract.process_page(plumber, document, index, target)
+                try:
+                    page = extract.process_page(plumber, document, index, target)
+                except MemoryError:
+                    raise
+                except Exception:
+                    log.exception(
+                        "Seite %s von Ausgabe %s erscheint nur als Bild", index + 1, version_id
+                    )
+                    page = extract.picture_page(document, index, target)
                 plumber.pages[index].close()  # Zwischenspeicher freigeben
                 if index == 0:
                     first_text, first_blocks = page["text"], page["blocks"]

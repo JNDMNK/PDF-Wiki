@@ -379,3 +379,35 @@ def process_page(
         "blocks": blocks,
         "words": words_json,
     }
+
+
+def picture_page(document: "pdfium.PdfDocument", index: int, target: Path) -> dict:
+    """Ersatz, wenn eine Seite sich nicht auswerten lässt: die ganze Seite als Bild.
+
+    So scheitert nicht wegen einer Seite das ganze Dokument. Der Text dient nur der Suche.
+    """
+    page = document[index]
+    width, height = page.get_size()
+    picture = render(page, CROP_DPI)
+    name = f"p{index + 1:05d}-01.webp"
+    picture.save(target / name, "WEBP", quality=85)
+    try:
+        text = page.get_textpage().get_text_bounded()
+    except pdfium.PdfiumError:
+        text = ""
+    block = {
+        "type": "image",
+        "src": name,
+        "width": picture.width,
+        "height": picture.height,
+        "area": [0, 0, 1, 1],
+    }
+    return {
+        "width": width,
+        "height": height,
+        "text": text,
+        "source": "pdf",
+        "unsure": True,
+        "blocks": [block],
+        "words": None,
+    }

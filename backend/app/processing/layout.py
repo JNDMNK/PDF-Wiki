@@ -280,6 +280,8 @@ def build_blocks(words: list[Word], regions: list[Box], width: float) -> list[di
             image.clear()
 
     for section in split_columns(group_lines(free), width):
+        if not section:  # keine Zeile außerhalb der Bildbereiche
+            continue
         left = min(w.x0 for line in section for w in line)
         right = max(w.x1 for line in section for w in line)
         for line, unreliable in zip(section, unreliable_lines(section), strict=True):

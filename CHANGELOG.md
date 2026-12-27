@@ -19,6 +19,7 @@ Die erste vollständige Fassung.
 - Abschnittsnummern landeten bei manchen PDFs im vorherigen Absatz, Bildausschnitte zeigten die Nachbarzeile und einzelne Wörter fehlten in der Leseansicht. Ursache waren falsche Schriftangaben im PDF.
 - Bei beschnittenen Seiten saßen Bildausschnitte und Markierungen der Suche versetzt.
 - Als Ausgabedatum wurde manchmal das der abgelösten Ausgabe vorgeschlagen.
+- Eine leere Seite oder eine Seite nur mit Tabelle oder Zeichnung konnte die Verarbeitung des ganzen Dokuments abbrechen. Lässt sich eine Seite nicht auswerten, erscheint sie jetzt als Bild.
 - Die Felder „Bearbeiten“, „Notizen“ und „Inhaltsverzeichnis“ brauchen viel weniger Platz.
 - Vorhandene PDFs werden nach dem Update einmal von selbst neu verarbeitet.
 - Die Bibliothek und der Editor ließen sich seitlich verschieben.
