@@ -35,6 +35,22 @@ docker logs "$name" 2>&1 | grep -q "Einrichtungscode:" || { echo "Kein Einrichtu
 # Der Befehl für ausgesperrte Admins läuft im Image
 docker exec "$name" python -m app.cli reset-admin niemand | grep -q "gibt es nicht"
 
+docker exec "$name" tesseract --list-langs 2>&1 | grep -qx deu
+# PDF-Verarbeitung samt Texterkennung funktioniert im Image (Testseite wird dort erzeugt)
+docker exec -u 99:100 -w /app "$name" python -c '
+import pathlib, pdfplumber, pypdfium2
+from PIL import Image, ImageDraw, ImageFont
+from app.processing import extract
+image = Image.new("L", (1654, 2339), 255)
+ImageDraw.Draw(image).text((150, 200), "Der Leitungsschutzschalter wird getestet.",
+                           font=ImageFont.load_default(size=44), fill=0)
+image.save("/tmp/scan.pdf", resolution=200)
+with pdfplumber.open("/tmp/scan.pdf") as plumber:
+    page = extract.process_page(plumber, pypdfium2.PdfDocument("/tmp/scan.pdf"), 0,
+                                pathlib.Path("/tmp"))
+assert page["source"] == "ocr" and "Leitungsschutzschalter" in page["text"], page["text"]
+'
+
 # Sauberes Herunterfahren und erneuter Start mit denselben Daten
 docker stop -t 30 "$name" >/dev/null
 code="$(docker inspect -f '{{.State.ExitCode}}' "$name")"

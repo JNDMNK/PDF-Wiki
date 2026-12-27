@@ -1,0 +1,122 @@
+"""Erzeugt Test-PDFs. Keine echten Dokumente im Repository."""
+
+import io
+from pathlib import Path
+
+import reportlab
+from PIL import Image, ImageDraw, ImageFont
+from reportlab.lib.pagesizes import A4
+from reportlab.pdfgen import canvas
+
+WIDTH, HEIGHT = A4
+
+
+def _finish(draw, **metadata) -> bytes:
+    buffer = io.BytesIO()
+    pdf = canvas.Canvas(buffer, pagesize=A4, invariant=1)
+    if metadata.get("title"):
+        pdf.setTitle(metadata["title"])
+    draw(pdf)
+    pdf.save()
+    return buffer.getvalue()
+
+
+def _lines(pdf, x, y, lines, font="Helvetica", size=11, leading=15):
+    pdf.setFont(font, size)
+    for line in lines:
+        pdf.drawString(x, y, line)
+        y -= leading
+    return y
+
+
+def text_pdf(marker: str = "A") -> bytes:
+    """Überschriften, Trennung am Zeilenende, Tabelle, Formel und Zeichnung."""
+
+    def draw(pdf):
+        y = HEIGHT - 60
+        y = _lines(pdf, 60, y, ["VDE 0100-410 Testnorm"], "Helvetica-Bold", 18, 22)
+        y = _lines(pdf, 60, y, ["Ausgabe 2018-10", ""], size=11)
+        y = _lines(pdf, 60, y, ["4.1 Schutzmaßnahmen"], "Helvetica-Bold", 13, 22)
+        y = _lines(
+            pdf,
+            60,
+            y,
+            [
+                f"Dieser erfundene Text {marker} beschreibt, wie ein Leitungsschutz-",
+                "schalter ausgewählt wird. Er dient nur zum Prüfen der App und",
+                "enthält keine echten Vorgaben. Ein- und Ausschalten ist möglich.",
+                "",
+            ],
+        )
+        # Tabelle mit Linien
+        top = y
+        for row, cells in enumerate([("Netz", "Zeit"), ("TN", "0,4 s"), ("TT", "0,2 s")]):
+            pdf.drawString(70, top - 14 - row * 20, cells[0])
+            pdf.drawString(200, top - 14 - row * 20, cells[1])
+        for row in range(4):
+            pdf.line(60, top - row * 20, 300, top - row * 20)
+        for x in (60, 190, 300):
+            pdf.line(x, top, x, top - 60)
+        y = top - 90
+        y = _lines(pdf, 60, y, ["Danach folgt wieder ein gewöhnlicher Satz im Text.", ""])
+        y = _lines(pdf, 60, y, ["Zs x Ia ≤ U0 = 230 V"])
+        pdf.showPage()
+        _lines(pdf, 60, HEIGHT - 60, ["5 Zeichnung"], "Helvetica-Bold", 14, 24)
+        pdf.circle(200, HEIGHT - 250, 60)
+        pdf.rect(300, HEIGHT - 310, 120, 120)
+        pdf.line(260, HEIGHT - 250, 300, HEIGHT - 250)
+        pdf.drawString(180, HEIGHT - 253, "M 3~")
+        _lines(pdf, 60, HEIGHT - 380, ["Unter der Zeichnung steht noch eine Erklärung dazu."])
+        pdf.showPage()
+
+    return _finish(draw)
+
+
+def columns_pdf() -> bytes:
+    """Zweispaltiger Fließtext."""
+
+    def draw(pdf):
+        left = [f"links {i:02d} fließt der Text in der Spalte" for i in range(1, 13)]
+        right = [f"rechts {i:02d} steht die zweite Spalte dazu" for i in range(1, 13)]
+        _lines(pdf, 50, HEIGHT - 80, left)
+        _lines(pdf, 315, HEIGHT - 80, right)
+        pdf.showPage()
+
+    return _finish(draw)
+
+
+def borderless_table_pdf() -> bytes:
+    def draw(pdf):
+        _lines(pdf, 60, HEIGHT - 60, ["Vor der Liste steht ein ganz normaler Satz ohne Zahlen."])
+        for row, cells in enumerate(
+            [("Querschnitt", "Strom", "Laenge"), ("1,5", "16", "18"), ("2,5", "20", "27")]
+        ):
+            for x, cell in zip((60, 220, 380), cells, strict=True):
+                pdf.drawString(x, HEIGHT - 100 - row * 16, cell)
+        pdf.showPage()
+
+    return _finish(draw)
+
+
+def scan_pdf() -> bytes:
+    """Ein "Scan": nur ein Bild, kein Text."""
+    image = Image.new("L", (1654, 2339), 255)
+    draw = ImageDraw.Draw(image)
+    # Schrift mit Umlauten (liegt reportlab bei)
+    font = str(Path(reportlab.__file__).parent / "fonts" / "Vera.ttf")
+    big = ImageFont.truetype(font, 72)
+    normal = ImageFont.truetype(font, 40)
+    draw.text((150, 150), "Gescanntes Handbuch", font=big, fill=0)
+    for i, line in enumerate(
+        [
+            "Die Schutzmaßnahme wird vor der Inbetriebnahme geprüft.",
+            "Der Leitungsschutzschalter befindet sich im Verteiler.",
+            "Dieses Dokument wurde nur für Tests erzeugt.",
+        ]
+    ):
+        draw.text((150, 320 + i * 70), line, font=normal, fill=0)
+    draw.ellipse((400, 900, 800, 1300), outline=0, width=8)
+    draw.rectangle((900, 900, 1300, 1300), outline=0, width=8)
+    buffer = io.BytesIO()
+    image.save(buffer, "PDF", resolution=200)
+    return buffer.getvalue()

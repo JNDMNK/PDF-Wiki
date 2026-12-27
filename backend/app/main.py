@@ -9,13 +9,16 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from . import db, project
 from .config import Settings
-from .routes import account, admin, auth
+from .routes import account, admin, auth, documents
 from .security import RateLimiter
 from .web import require_user
+from .worker import Worker
 
 SECURITY_HEADERS = {
     "Content-Security-Policy": (
         "default-src 'self'; img-src 'self' data: blob:; object-src 'none'; "
+        # PDF.js braucht WebAssembly (für manche Scans) und eingebettete Schriften.
+        "script-src 'self' 'wasm-unsafe-eval'; font-src 'self' data:; "
         "base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
     ),
     "X-Content-Type-Options": "nosniff",
@@ -28,14 +31,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI):
+    async def lifespan(app: FastAPI):
         db.migrate(settings.database_path, settings.backup_dir)
         auth.prepare_setup(settings)
-        yield
+        app.state.worker.start()
+        try:
+            yield
+        finally:
+            app.state.worker.stop()
 
     # Keine öffentliche API-Dokumentation: sie würde ohne Anmeldung Inhalte zeigen.
-    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        # Normale Anfragen sind klein. Nur das Hochladen erlaubt mehr.
+        max_body_size=1_000_000,
+    )
     app.state.settings = settings
+    app.state.worker = Worker(settings)
     app.state.limiter = RateLimiter()
 
     @app.middleware("http")
@@ -63,7 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         message = " ".join(hints[f] for f in sorted(fields) if f in hints)
         return JSONResponse({"detail": message or "Die Eingabe ist ungültig."}, status_code=422)
 
-    for router in (auth.router, account.router, admin.router):
+    for router in (auth.router, account.router, admin.router, documents.router):
         app.include_router(router)
 
     @app.middleware("http")

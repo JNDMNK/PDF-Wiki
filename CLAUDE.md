@@ -18,7 +18,7 @@ Softwareentwickler). Mit Jan Deutsch sprechen und verständlich erklären.
 ## Befehle
 
 ```sh
-# Backend
+# Backend (Tests brauchen tesseract-ocr mit deu und eng)
 cd backend && uv venv .venv && uv pip install -p .venv -r requirements-dev.txt
 .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/pytest
 APP_URL=http://localhost:3003 DATA_DIR=../data .venv/bin/python -m app
@@ -44,6 +44,12 @@ Neben: neue Funktion ohne Beeinträchtigung. Korrektur: Fehlerbehebung.
   Aus der Cloud-Sitzung lassen sich keine Tags pushen (403): Jan startet das Release auf GitHub
   unter Actions → Release → „Run workflow“. Dieser Klick ist sein OK.
 - `main` wird zusätzlich als Image-Tag `edge` veröffentlicht (nur zum Testen, kein Release).
+
+## PDF-Verarbeitung
+
+- Nie falsch zusammengesetzte Werte als Text zeigen: im Zweifel Bildausschnitt (`processing/layout.py`).
+- Die Originaldatei wird nie verändert. Alles unter `/data/derived` ist neu erzeugbar.
+- Test-PDFs nur selbst erzeugen (`backend/tests/pdfs.py`).
 
 ## Datenbank
 

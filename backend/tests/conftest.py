@@ -19,7 +19,10 @@ def app(tmp_path):
     (static / "index.html").write_text("<!doctype html>Startseite")
     (tmp_path / "geheim.txt").write_text("geheim")
     settings = Settings(
-        app_url="http://localhost:3003", data_dir=tmp_path / "data", static_dir=static
+        app_url="http://localhost:3003",
+        data_dir=tmp_path / "data",
+        static_dir=static,
+        worker_enabled=False,  # Tests verarbeiten selbst, Schritt für Schritt.
     )
     application = create_app(settings)
     with TestClient(application):

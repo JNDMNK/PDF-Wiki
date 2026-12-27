@@ -5,9 +5,13 @@ import { useSession } from "./auth/session";
 import { Icon, type IconName } from "./components/Icon";
 import { Account } from "./pages/Account";
 import { AuditLog } from "./pages/AuditLog";
+import { DocumentPage } from "./pages/DocumentPage";
+import { Library } from "./pages/Library";
 import { Placeholder } from "./pages/Placeholder";
 import { Settings } from "./pages/Settings";
 import { Start } from "./pages/Start";
+import { Tags } from "./pages/Tags";
+import { Trash } from "./pages/Trash";
 import { Users } from "./pages/Users";
 
 const pages: { path: string; label: string; icon: IconName }[] = [
@@ -48,8 +52,14 @@ export function App() {
       <main className="content">
         <Routes>
           <Route path="/" element={<Start />} />
-          <Route path="/bibliothek" element={<Placeholder title="Bibliothek" version="0.3.0"
-            text="Hier lädst du PDFs hoch und liest sie." />} />
+          <Route path="/bibliothek" element={<Library />} />
+          <Route path="/dokument/:id" element={<DocumentPage />} />
+          {user.role !== "reader" && (
+            <>
+              <Route path="/bibliothek/tags" element={<Tags />} />
+              <Route path="/bibliothek/papierkorb" element={<Trash />} />
+            </>
+          )}
           <Route path="/beitraege" element={<Placeholder title="Beiträge" version="0.5.0"
             text="Hier schreibst du eigene Seiten." />} />
           <Route path="/einstellungen" element={<Settings />} />

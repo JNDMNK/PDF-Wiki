@@ -81,3 +81,12 @@ def require_admin(user: User) -> sqlite3.Row:
 
 
 Admin = Annotated[sqlite3.Row, Depends(require_admin)]
+
+
+def require_editor(user: User) -> sqlite3.Row:
+    if user["role"] not in ("admin", "editor"):
+        raise HTTPException(403, "Dafür brauchst du die Rolle Bearbeiter.")
+    return user
+
+
+Editor = Annotated[sqlite3.Row, Depends(require_editor)]

@@ -22,6 +22,7 @@ Die Anmeldung braucht HTTPS mit deiner Domain. Richte nach der Installation den
 - Abmelden und wieder anmelden, am PC und am Handy.
 - Unter **Einstellungen → Mein Konto** einen zweiten Passkey anlegen.
 - Unter **Einstellungen → Benutzer** einen Einladungslink erstellen.
+- In der **Bibliothek** ein PDF mit Text und einen Scan hochladen, dann beide Ansichten ansehen.
 
 ## Wenn etwas nicht klappt
 
