@@ -76,7 +76,7 @@ h1, h2 { hyphens: auto; }
 .gate { max-width: 26rem; margin: 0 auto; padding: 2rem 1.25rem; overflow-wrap: anywhere; }
 .form { display: grid; gap: 0.9rem; margin-top: 0.75rem; }
 .field { display: grid; gap: 0.25rem; }
-input:not([type="radio"], [type="search"], .visually-hidden), select {
+input:not([type="radio"], [type="checkbox"], [type="search"], .visually-hidden), select {
   width: 100%; min-height: 44px; padding: 0 0.75rem; font: inherit; color: inherit;
   background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
 }
