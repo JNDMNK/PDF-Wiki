@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.5.0
+
+### Neu
+
+- Notizen zu einer Seite oder zu markiertem Text, auch mit dem Finger am Handy. Nur für dich oder für alle.
+- Eigene Beiträge mit Überschriften, Listen, Tabellen, Bildern und Hinweiskästen.
+- Verweise auf Dokumente (auch auf eine bestimmte Seite) und auf andere Beiträge. Am Ziel steht, wer dorthin verlinkt.
+- Beiträge speichern sich beim Schreiben als Entwurf und lassen sich aus dem Verlauf zurückholen.
+- Unterseiten und Tags für Beiträge.
+- Die Suche findet auch Beiträge und Notizen und lässt sich nach PDF, Beitrag oder Notiz filtern.
+
 ## 0.4.0
 
 ### Neu

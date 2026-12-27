@@ -4,6 +4,7 @@ import { api, formatDate, useApi } from "../api";
 import { useSession } from "../auth/session";
 import { Field, Form } from "../components/Form";
 import { StatusText, TagChip, usePolling } from "../documents/parts";
+import { type NoteDraft, NoteCard, NoteDialog, SelectionButton, useNotes } from "../notes/notes";
 import { TagInput } from "../documents/TagInput";
 import { base, busy, type Document, type Version } from "../documents/types";
 import { Upload } from "../documents/Upload";
@@ -28,6 +29,9 @@ function Loaded({ id }: { id: number }) {
   const view = params.get("ansicht") === "original" ? "original" : "lesen";
   const [error, setError] = useState("");
   const navigate = useNavigate();
+  const notes = useNotes(id);
+  const [draft, setDraft] = useState<NoteDraft>();
+  const [notesOpen, setNotesOpen] = useState(false);
 
   const document = loaded.data;
   const version = document?.versions.find(
@@ -86,6 +90,8 @@ function Loaded({ id }: { id: number }) {
     setJump((value) => value + 1);
     set({ ansicht: nextView, seite: String(number) });
   };
+
+  const versionNotes = notes.notes.filter((note) => note.version_id === version.id);
 
   return (
     <article>
@@ -161,6 +167,38 @@ function Loaded({ id }: { id: number }) {
         </details>
       )}
 
+      {!!document.backlinks.length && (
+        <details className="card">
+          <summary>Verlinkt von ({document.backlinks.length})</summary>
+          <ul>
+            {document.backlinks.map((article) => (
+              <li key={article.id}>
+                <Link to={`/beitrag/${article.id}`}>{article.title}</Link>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      <details className="card" id="notizen" open={notesOpen}
+        onToggle={(event) => setNotesOpen(event.currentTarget.open)}>
+        <summary>Notizen ({versionNotes.length})</summary>
+        {notes.error && <p className="error" role="alert">{notes.error}</p>}
+        {versionNotes.length === 0 && (
+          <p className="muted">
+            Noch keine Notizen. In der Leseansicht kannst du Text markieren.
+          </p>
+        )}
+        {versionNotes.map((note) => (
+          <NoteCard key={note.id} note={note} onEdit={setDraft} onDeleted={notes.reload}
+            onShow={() => show(view, note.page)} />
+        ))}
+        <button type="button" className="button"
+          onClick={() => setDraft({ page, quote: "", prefix: "", suffix: "" })}>
+          Notiz zu Seite {page}
+        </button>
+      </details>
+
       {version.status !== "done" && (
         <p className="card" role="status">
           <StatusText status={version.status} done={version.pages_done} pages={version.pages}
@@ -215,18 +253,29 @@ function Loaded({ id }: { id: number }) {
       {view === "original" ? (
         <Suspense fallback={<p role="status">Lädt …</p>}>
           <Original key={files} url={`${files}/file`} page={page} jump={jump} onPage={setPage}
-            hits={hits} current={hit} />
+            hits={hits} current={hit} notes={versionNotes} onNotes={() => {
+              setNotesOpen(true);
+              window.document.getElementById("notizen")?.scrollIntoView();
+            }} />
         </Suspense>
       ) : version.status === "done" ? (
         <Reader key={files} base={files} total={version.pages} page={page} jump={jump}
           onPage={setPage} onOriginal={(number) => show("original", number)}
-          query={query} current={hits[hit] && {
+          query={query} notes={versionNotes} onNote={setDraft} onNotesChanged={notes.reload}
+          current={hits[hit] && {
             page: hits[hit].page,
             nth: hits.slice(0, hit).filter((h) => h.page === hits[hit].page).length,
             boxes: hits[hit].boxes,
           }} />
       ) : (
         <p className="muted">Die Leseansicht erscheint, sobald die Verarbeitung fertig ist.</p>
+      )}
+      {view === "lesen" && !draft && <SelectionButton onNote={setDraft} />}
+      {draft && (
+        <NoteDialog documentId={id} versionId={version.id} draft={draft} onDone={(changed) => {
+          setDraft(undefined);
+          if (changed) notes.reload();
+        }} />
       )}
       <p><Link to="/bibliothek">Zur Bibliothek</Link></p>
     </article>

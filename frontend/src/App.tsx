@@ -9,7 +9,9 @@ import { AuditLog } from "./pages/AuditLog";
 import { DocumentPage } from "./pages/DocumentPage";
 import { Library } from "./pages/Library";
 import { Search } from "./pages/Search";
-import { Placeholder } from "./pages/Placeholder";
+import { Article } from "./articles/Article";
+import { Articles } from "./articles/Articles";
+import { Editor } from "./articles/Editor";
 import { Settings } from "./pages/Settings";
 import { Start } from "./pages/Start";
 import { Tags } from "./pages/Tags";
@@ -62,8 +64,14 @@ export function App() {
               <Route path="/bibliothek/papierkorb" element={<Trash />} />
             </>
           )}
-          <Route path="/beitraege" element={<Placeholder title="Beiträge" version="0.5.0"
-            text="Hier schreibst du eigene Seiten." />} />
+          <Route path="/beitraege" element={<Articles />} />
+          <Route path="/beitrag/:id" element={<Article />} />
+          {user.role !== "reader" && (
+            <>
+              <Route path="/beitraege/papierkorb" element={<Articles trash />} />
+              <Route path="/beitrag/:id/bearbeiten" element={<Editor />} />
+            </>
+          )}
           <Route path="/einstellungen" element={<Settings />} />
           <Route path="/einstellungen/konto" element={<Account />} />
           {user.role === "admin" && (
