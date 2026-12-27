@@ -18,10 +18,26 @@ class DatabaseError(RuntimeError):
 
 @contextmanager
 def connect(path: Path) -> Iterator[sqlite3.Connection]:
-    with closing(sqlite3.connect(path, timeout=30, autocommit=True)) as connection:
+    # Eine Anfrage wird nacheinander in verschiedenen Threads bearbeitet, nie gleichzeitig.
+    with closing(
+        sqlite3.connect(path, timeout=30, autocommit=True, check_same_thread=False)
+    ) as connection:
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA busy_timeout = 30000")
+        connection.row_factory = sqlite3.Row
         yield connection
+
+
+@contextmanager
+def transaction(connection: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+    """Alles oder nichts. Sperrt sofort für Schreibzugriffe."""
+    connection.execute("BEGIN IMMEDIATE")
+    try:
+        yield connection
+    except BaseException:
+        connection.execute("ROLLBACK")
+        raise
+    connection.execute("COMMIT")
 
 
 def load_migrations(directory: Path = MIGRATIONS_DIR) -> list[tuple[int, str]]:

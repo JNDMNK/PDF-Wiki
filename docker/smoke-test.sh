@@ -24,6 +24,17 @@ uid="$(docker exec "$name" awk '/^Uid:/ {print $2}' /proc/1/status)"
 [ "$uid" = "99" ] || { echo "App läuft als Benutzer $uid statt 99"; exit 1; }
 docker exec "$name" test -f /data/db/wiki.sqlite3
 
+# Ohne Anmeldung keine Inhalte, Einrichtungscode steht im Log
+status="$(docker exec "$name" python -c \
+    "import urllib.request, urllib.error
+try: print(urllib.request.urlopen('http://127.0.0.1:3003/api/app').status)
+except urllib.error.HTTPError as error: print(error.code)")"
+[ "$status" = "401" ] || { echo "/api/app ohne Anmeldung: $status"; exit 1; }
+docker logs "$name" 2>&1 | grep -q "Einrichtungscode:" || { echo "Kein Einrichtungscode im Log"; exit 1; }
+
+# Der Befehl für ausgesperrte Admins läuft im Image
+docker exec "$name" python -m app.cli reset-admin niemand | grep -q "gibt es nicht"
+
 # Sauberes Herunterfahren und erneuter Start mit denselben Daten
 docker stop -t 30 "$name" >/dev/null
 code="$(docker inspect -f '{{.State.ExitCode}}' "$name")"

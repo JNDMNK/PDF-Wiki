@@ -24,6 +24,10 @@ class Settings(BaseSettings):
         parts = urlsplit(value.strip())
         if parts.scheme not in ("http", "https") or not parts.hostname:
             raise ValueError("APP_URL muss eine Adresse wie https://wiki.example.de sein")
+        if parts.path not in ("", "/") or parts.query or parts.fragment:
+            raise ValueError(
+                "APP_URL darf keinen Pfad enthalten: die App braucht eine eigene Domain"
+            )
         return value.strip().rstrip("/")
 
     @field_validator("trusted_proxies")
@@ -38,6 +42,24 @@ class Settings(BaseSettings):
                     f"TRUSTED_PROXIES: '{entry}' ist keine IP-Adresse und kein Netz"
                 ) from None
         return ",".join(entries)
+
+    @property
+    def origin(self) -> str:
+        """So wie der Browser die Adresse meldet, ohne Pfad und Standard-Port."""
+        parts = urlsplit(self.app_url)
+        default = {"http": 80, "https": 443}[parts.scheme]
+        host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+        port = "" if parts.port in (None, default) else f":{parts.port}"
+        return f"{parts.scheme}://{host}{port}"
+
+    @property
+    def rp_id(self) -> str:
+        """Die Domain, an die Passkeys gebunden sind."""
+        return urlsplit(self.app_url).hostname
+
+    @property
+    def secure_cookies(self) -> bool:
+        return urlsplit(self.app_url).scheme == "https"
 
     @property
     def database_path(self) -> Path:

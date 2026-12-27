@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
 import { NavLink, Route, Routes, useLocation } from "react-router";
 import app from "../../app.json";
+import { useSession } from "./auth/session";
 import { Icon, type IconName } from "./components/Icon";
+import { Account } from "./pages/Account";
+import { AuditLog } from "./pages/AuditLog";
 import { Placeholder } from "./pages/Placeholder";
 import { Settings } from "./pages/Settings";
 import { Start } from "./pages/Start";
+import { Users } from "./pages/Users";
 
 const pages: { path: string; label: string; icon: IconName }[] = [
   { path: "/", label: "Start", icon: "start" },
@@ -16,6 +20,7 @@ const pages: { path: string; label: string; icon: IconName }[] = [
 export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname } = useLocation();
+  const { user } = useSession();
 
   useEffect(() => setMenuOpen(false), [pathname]);
 
@@ -48,6 +53,13 @@ export function App() {
           <Route path="/beitraege" element={<Placeholder title="Beiträge" version="0.5.0"
             text="Hier schreibst du eigene Seiten." />} />
           <Route path="/einstellungen" element={<Settings />} />
+          <Route path="/einstellungen/konto" element={<Account />} />
+          {user.role === "admin" && (
+            <>
+              <Route path="/einstellungen/benutzer" element={<Users />} />
+              <Route path="/einstellungen/protokoll" element={<AuditLog />} />
+            </>
+          )}
           <Route path="*" element={<p>Diese Seite gibt es nicht.</p>} />
         </Routes>
       </main>

@@ -1,7 +1,7 @@
 # Installation auf Unraid
 
-> Diese Version hat noch **keine Anmeldung**. Bitte nur im Heimnetz testen und noch nicht über
-> den Nginx Proxy Manager ins Internet stellen.
+Die Anmeldung braucht HTTPS mit deiner Domain. Richte nach der Installation den
+[Nginx Proxy Manager](NGINX-PROXY-MANAGER.md) ein.
 
 1. In Unraid oben rechts das Terminal öffnen und die Vorlage laden:
 
@@ -12,15 +12,16 @@
 
 2. Reiter **Docker** → **Add Container** → bei **Template** den Eintrag `pdf-wiki` wählen.
 3. Ist Port 3003 belegt, bei **Web-Port** eine andere Zahl eintragen.
-4. **APP_URL** kannst du für den Test so lassen. **Apply** klicken.
-5. Nach etwa einer halben Minute auf das Container-Symbol klicken → **WebUI**.
+4. Bei **APP_URL** deine Adresse eintragen, z. B. `https://wiki.example.de`. **Apply** klicken.
+5. Weiter mit der [Proxy-Anleitung](NGINX-PROXY-MANAGER.md).
 
 ## Was du prüfen kannst
 
-- Die Startseite zeigt „Server und Datenbank: in Ordnung“.
-- Unter **Einstellungen** steht die Version 0.1.0, Hell/Dunkel lässt sich umschalten.
-- In `/mnt/user/appdata/pdf-wiki/db` liegt die Datenbank.
-- Am Handy ist die Navigation unten, am PC links.
+- Über die IP-Adresse erscheint nur „Falsche Adresse“ mit dem Link zu deiner Domain.
+- Über die Domain richtest du mit dem Code aus den Logs dein Admin-Konto ein.
+- Abmelden und wieder anmelden, am PC und am Handy.
+- Unter **Einstellungen → Mein Konto** einen zweiten Passkey anlegen.
+- Unter **Einstellungen → Benutzer** einen Einladungslink erstellen.
 
 ## Wenn etwas nicht klappt
 
