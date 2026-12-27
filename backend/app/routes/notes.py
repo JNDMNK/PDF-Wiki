@@ -67,6 +67,57 @@ def quote_boxes(words: list[list], quote: str, prefix: str, suffix: str) -> list
     return [words[i][1:5] for i in sorted({o for o in owner[best[0] : best[1]] if o is not None})]
 
 
+def carry_over(connection, old_version: int, new_version: int) -> int:
+    """Kopiert Notizen in die neue Ausgabe, soweit ihre Stelle dort noch zu finden ist.
+
+    Die Originale bleiben bei der alten Ausgabe. Notizen ohne markierten Text werden nur
+    übernommen, wenn die Seite mit gleichem Wortlaut noch vorhanden ist.
+    """
+
+    def pages(version_id: int) -> dict[int, list]:
+        rows = connection.execute(
+            "SELECT number, words FROM pages WHERE version_id = ?", (version_id,)
+        )
+        return {row["number"]: json.loads(row["words"] or "[]") for row in rows}
+
+    old, new = pages(old_version), pages(new_version)
+    copied = 0
+    for note in connection.execute(
+        "SELECT * FROM notes WHERE version_id = ? ORDER BY id", (old_version,)
+    ).fetchall():
+        # Zuerst auf derselben Seite suchen, dann immer weiter davon entfernt.
+        nearest = sorted(new, key=lambda number: (abs(number - note["page"]), number))
+        if note["quote"]:
+            target = next(
+                (
+                    n
+                    for n in nearest
+                    if quote_boxes(new[n], note["quote"], note["prefix"], note["suffix"])
+                ),
+                None,
+            )
+        else:
+            text = [word[0] for word in old.get(note["page"], [])]
+            target = next((n for n in nearest if text and [w[0] for w in new[n]] == text), None)
+        if target is None:
+            continue
+        note_id = connection.execute(
+            "INSERT INTO notes (user_id, version_id, page, quote, prefix, suffix, body,"
+            " visibility, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                note["user_id"],
+                new_version,
+                target,
+                *(note[k] for k in ("quote", "prefix", "suffix", "body", "visibility")),
+                note["created_at"],
+                note["updated_at"],
+            ),
+        ).lastrowid
+        search.index_note(connection, note_id)
+        copied += 1
+    return copied
+
+
 @router.get("/documents/{document_id}/notes")
 def notes(document_id: int, user: User, connection: Connection):
     rows = connection.execute(
@@ -111,7 +162,8 @@ def add_note(document_id: int, body: NewNote, user: User, connection: Connection
     with db.transaction(connection):
         page = connection.execute(
             "SELECT 1 FROM versions v JOIN documents d ON d.id = v.document_id"
-            " WHERE v.id = ? AND d.id = ? AND d.deleted_at IS NULL AND ? <= v.pages",
+            " WHERE v.id = ? AND d.id = ? AND d.deleted_at IS NULL AND ? <= v.pages"
+            " AND v.pending = 0",
             (body.version_id, document_id, body.page),
         ).fetchone()
         if page is None:

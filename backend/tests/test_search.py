@@ -91,8 +91,9 @@ def test_filters_trash_and_replaced_editions(app, admin, document):
     assert find(admin.client, "schutzschalter", tag=tag)
     assert find(admin.client, "schutzschalter", tag=999) == []
 
-    upload(admin.client, pdfs.columns_pdf(), document_id=document)
+    new = upload(admin.client, pdfs.columns_pdf(), document_id=document).json()
     process(app)
+    admin.client.post(f"/api/documents/{document}/versions/{new['version_id']}/accept", json={})
     assert find(admin.client, "schutzschalter") == []
     [hit] = find(admin.client, "schutzschalter", old=True)
     assert hit["results"][0]["old"] is True
