@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
+import { Gate } from "./auth/Gate";
+import { SessionContext } from "./auth/session";
 import { Markdown } from "./components/Markdown";
 
 beforeEach(() => {
@@ -12,13 +14,51 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const session = {
+  title: "PDF-Wiki",
+  app_url: window.location.origin,
+  origin: window.location.origin,
+  setup_required: false,
+  user: { username: "jan", role: "admin" as const },
+  reload: () => {},
+};
+
 function open(path: string) {
   render(
     <MemoryRouter initialEntries={[path]}>
-      <App />
+      <SessionContext value={session}>
+        <App />
+      </SessionContext>
     </MemoryRouter>,
   );
 }
+
+function openGate(state: object) {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...session, user: null, ...state })));
+  render(
+    <MemoryRouter>
+      <Gate>
+        <p>geheimer Inhalt</p>
+      </Gate>
+    </MemoryRouter>,
+  );
+}
+
+test("ohne Anmeldung erscheint nur die Anmeldeseite", async () => {
+  openGate({});
+  expect(await screen.findByRole("heading", { name: "Anmelden" })).toBeTruthy();
+  expect(screen.queryByText("geheimer Inhalt")).toBeNull();
+});
+
+test("beim ersten Start wird der Einrichtungscode verlangt", async () => {
+  openGate({ setup_required: true });
+  expect(await screen.findByLabelText("Einrichtungscode")).toBeTruthy();
+});
+
+test("unter falscher Adresse wird die richtige genannt", async () => {
+  openGate({ origin: "https://wiki.example.de", app_url: "https://wiki.example.de" });
+  expect(await screen.findByRole("link", { name: "https://wiki.example.de" })).toBeTruthy();
+});
 
 test("die Einstellungen zeigen die Version vom Server", async () => {
   open("/einstellungen");

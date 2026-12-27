@@ -14,6 +14,19 @@
 - **Unraid:** SQLite legt Daten am besten auf eine SSD/Cache-Freigabe. `appdata` liegt dort
   normalerweise bereits.
 
+## Anmeldung (0.2.0)
+
+- **Sitzungen:** höchstens 30 Tage, nach 7 Tagen ohne Nutzung abgemeldet. In der Datenbank steht
+  nur ein Prüfwert des Cookies.
+- **Anmeldebremse:** 5 Fehlversuche je Adresse und Benutzer (30 je Adresse) in 15 Minuten. Es gibt
+  keine dauerhafte Kontosperre. Die Zähler liegen im Arbeitsspeicher.
+- **CSRF-Schutz:** Cookie mit `SameSite=Strict`, Prüfung der Herkunft und ein eigener Anfrage-Kopf.
+- **Zurücksetzen:** entfernt Passkeys, Codes und Sitzungen. Der Link verlangt neues Passwort und
+  neuen Passkey, damit ein bekanntes Passwort allein nie reicht.
+- **Links:** der geheime Teil steht hinter `#` und landet so in keinem Server-Protokoll.
+- **Benutzer** werden gesperrt, nicht gelöscht, damit Protokoll und Inhalte zugeordnet bleiben.
+- **Offen ohne Anmeldung:** nur die Oberfläche selbst, `/api/health` und die Anmelde-Adressen.
+
 ## Geplant
 
 - **PDF-Bibliotheken:** pypdfium2 und pdfplumber statt PyMuPDF (PyMuPDF steht unter AGPL).

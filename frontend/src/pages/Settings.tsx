@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { useApi } from "../api";
+import { Link } from "react-router";
+import { api, useApi } from "../api";
+import { roleNames, useSession } from "../auth/session";
 import { Markdown } from "../components/Markdown";
 import { applyTheme, loadTheme, type Theme } from "../theme";
 
@@ -13,10 +15,24 @@ export function Settings() {
   const [theme, setTheme] = useState(loadTheme);
   const info = useApi<{ version: string }>("/api/app");
   const changelog = useApi<{ markdown: string }>("/api/changelog");
+  const { user, reload } = useSession();
 
   return (
     <>
       <h1>Einstellungen</h1>
+
+      <p>Angemeldet als <strong>{user.username}</strong> ({roleNames[user.role]})</p>
+      <div className="row">
+        <Link className="button" to="/einstellungen/konto">Mein Konto</Link>
+        {user.role === "admin" && (
+          <>
+            <Link className="button" to="/einstellungen/benutzer">Benutzer</Link>
+            <Link className="button" to="/einstellungen/protokoll">Protokoll</Link>
+          </>
+        )}
+        <button type="button" className="button"
+          onClick={() => api("/api/auth/logout", "POST").finally(reload)}>Abmelden</button>
+      </div>
 
       <fieldset className="card">
         <legend>Darstellung</legend>

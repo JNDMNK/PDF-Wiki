@@ -5,7 +5,7 @@ export function Start() {
   return (
     <>
       <h1>Willkommen</h1>
-      <p>Das Grundgerüst läuft. Anmeldung, PDFs und Suche folgen in den nächsten Versionen.</p>
+      <p>Das Grundgerüst läuft. PDFs und Suche folgen in den nächsten Versionen.</p>
       <p className="card" role="status">
         {health.error ?? (health.data ? "Server und Datenbank: in Ordnung" : "Prüfe Server …")}
       </p>

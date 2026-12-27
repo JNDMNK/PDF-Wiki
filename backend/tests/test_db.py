@@ -1,4 +1,5 @@
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -83,3 +84,11 @@ def test_shipped_migrations_apply(paths):
     database, backups, _ = paths
     db.migrate(database, backups)
     assert "settings" in tables(database)
+
+
+def test_connection_can_move_between_request_threads(paths):
+    database, backups, _ = paths
+    db.migrate(database, backups)
+    with db.connect(database) as connection, ThreadPoolExecutor(1) as other_thread:
+        query = other_thread.submit(lambda: connection.execute("SELECT 1").fetchone()[0])
+        assert query.result() == 1

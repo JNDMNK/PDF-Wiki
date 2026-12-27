@@ -1,33 +1,20 @@
 import pytest
-from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app import project
 from app.config import Settings
-from app.main import create_app
-
-
-@pytest.fixture
-def client(tmp_path):
-    static = tmp_path / "static"
-    static.mkdir()
-    (static / "index.html").write_text("<!doctype html>Startseite")
-    (tmp_path / "geheim.txt").write_text("geheim")
-    settings = Settings(data_dir=tmp_path / "data", static_dir=static)
-    with TestClient(create_app(settings)) as test_client:
-        yield test_client
 
 
 def test_health(client):
     assert client.get("/api/health").json() == {"status": "ok"}
 
 
-def test_version_comes_from_version_file(client):
-    assert client.get("/api/app").json()["version"] == project.version()
+def test_version_comes_from_version_file(admin):
+    assert admin.client.get("/api/app").json()["version"] == project.version()
 
 
-def test_changelog_has_entry_for_current_version(client):
-    assert f"## {project.version()}" in client.get("/api/changelog").json()["markdown"]
+def test_changelog_has_entry_for_current_version(admin):
+    assert f"## {project.version()}" in admin.client.get("/api/changelog").json()["markdown"]
 
 
 def test_security_headers(client):
@@ -56,7 +43,13 @@ def test_no_public_api_documentation(client, path):
 
 
 @pytest.mark.parametrize(
-    "values", [{"app_url": "wiki.example.de"}, {"trusted_proxies": "npm"}, {"max_upload_mb": 0}]
+    "values",
+    [
+        {"app_url": "wiki.example.de"},
+        {"app_url": "https://example.de/wiki"},
+        {"trusted_proxies": "npm"},
+        {"max_upload_mb": 0},
+    ],
 )
 def test_wrong_settings_are_rejected(values):
     with pytest.raises(ValidationError):

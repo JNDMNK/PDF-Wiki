@@ -3,11 +3,15 @@
 import sqlite3
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 
 from . import db, project
 from .config import Settings
+from .routes import account, admin, auth
+from .security import RateLimiter
+from .web import require_user
 
 SECURITY_HEADERS = {
     "Content-Security-Policy": (
@@ -26,10 +30,41 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         db.migrate(settings.database_path, settings.backup_dir)
+        auth.prepare_setup(settings)
         yield
 
     # Keine öffentliche API-Dokumentation: sie würde ohne Anmeldung Inhalte zeigen.
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.settings = settings
+    app.state.limiter = RateLimiter()
+
+    @app.middleware("http")
+    async def csrf_protection(request: Request, call_next):
+        """Ändernde Anfragen nur von der eigenen Oberfläche unter der richtigen Adresse."""
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            origin = request.headers.get("origin")
+            if origin is not None and origin != settings.origin:
+                return JSONResponse(
+                    {"detail": f"Bitte öffne die App unter {settings.app_url}"}, status_code=403
+                )
+            # Fremde Seiten können diesen Kopf nicht setzen (kein CORS erlaubt).
+            if request.headers.get("x-requested-with") != "pdf-wiki":
+                return JSONResponse({"detail": "Anfrage abgelehnt."}, status_code=403)
+        return await call_next(request)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_input(_: Request, error: RequestValidationError):
+        fields = {str(problem["loc"][-1]) for problem in error.errors()}
+        hints = {
+            "username": "Benutzername: 3 bis 32 Zeichen, nur Buchstaben, Ziffern, . _ -",
+            "password": "Das Passwort muss mindestens 10 Zeichen lang sein.",
+            "new_password": "Das neue Passwort muss mindestens 10 Zeichen lang sein.",
+        }
+        message = " ".join(hints[f] for f in sorted(fields) if f in hints)
+        return JSONResponse({"detail": message or "Die Eingabe ist ungültig."}, status_code=422)
+
+    for router in (auth.router, account.router, admin.router):
+        app.include_router(router)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -48,11 +83,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return JSONResponse({"status": "error"}, status_code=503)
         return {"status": "ok"}
 
-    @app.get("/api/app")
+    @app.get("/api/app", dependencies=[Depends(require_user)])
     def app_details():
         return {**project.app_info(), "version": project.version()}
 
-    @app.get("/api/changelog")
+    @app.get("/api/changelog", dependencies=[Depends(require_user)])
     def changelog():
         return {"markdown": project.changelog()}
 

@@ -6,7 +6,7 @@ services:
     ports:
       - "3003:3003"
     environment:
-      APP_URL: https://wiki.example.de   # deine öffentliche HTTPS-Adresse
+      APP_URL: https://wiki.example.de   # genau die Adresse im Browser; Passkeys hängen daran
       TZ: Europe/Berlin
       PUID: "99"
       PGID: "100"
