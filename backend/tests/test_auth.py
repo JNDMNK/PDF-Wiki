@@ -43,7 +43,8 @@ def test_every_other_address_needs_a_login(app, client, admin):
         if path in PUBLIC:
             continue
         url = re.sub(r"\{[a-z_]+\}", "1", path)
-        for method in methods:
+        # FastAPI beantwortet zu jeder GET-Adresse auch HEAD.
+        for method in methods | ({"HEAD"} if "GET" in methods else set()):
             status = client.request(method, url, json={}).status_code
             assert status == 401, f"{method} {path} liefert {status} ohne Anmeldung"
 
