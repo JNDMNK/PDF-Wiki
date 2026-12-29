@@ -12,7 +12,8 @@
 
 - Eine neue Ausgabe ersetzt nicht mehr sofort. Bis zur Prüfung sehen Leser und Suche die bisherige.
 - Unraid-Vorlage und docker-compose.yml nutzen die neueste veröffentlichte Version (`:latest`) statt des Test-Stands.
-- Pakete aktualisiert: FastAPI 0.169.1 im Server, setup-python v7 beim automatischen Bauen.
+- Pakete aktualisiert: FastAPI 0.170.2 im Server, setup-python v7 beim automatischen Bauen.
+- Beim Bauen des Images werden die Sicherheitsupdates von Debian eingespielt.
 
 ## 1.0.0
 

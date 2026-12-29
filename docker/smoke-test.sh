@@ -63,4 +63,9 @@ docker exec "$name" python -m app.cli restore "$backup" >/dev/null
 docker restart -t 30 "$name" >/dev/null
 wait_healthy
 docker logs "$name" 2>&1 | grep -q "wiederhergestellt" || { echo "Nicht wiederhergestellt"; docker logs "$name"; exit 1; }
+# Paketstand ins Protokoll schreiben: Grundlage für die wöchentliche Sicherheitsprüfung
+echo "--- Debian-Pakete (Quelle Version)"
+docker run --rm --entrypoint dpkg-query "$image" -W -f='${source:Package} ${source:Version}\n' | sort -u
+echo "--- Python-Pakete"
+docker run --rm --entrypoint pip "$image" list --format=freeze
 echo "Smoke-Test bestanden"
